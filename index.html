@@ -1,17 +1,39 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang='en'>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>TARDIS OS</title>
-  <link rel="manifest" href="manifest.json?v=1">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
+  <title>TARDIS OS • WebXR</title>
+  <link rel='manifest' href='manifest.json?v=1'>
+  <script src='https://cdn.tailwindcss.com'></script>
+  <script type='importmap'>
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>body{margin:0;overflow:hidden;background:#05070e;touch-action:none;}canvas{display:block;}</style>
 </head>
-<body class="bg-zinc-950 text-white min-h-screen flex items-center justify-center p-6">
-  <div class="text-center space-y-2">
-    <h1 class="text-2xl font-black">TARDIS OS</h1>
-    <p class="text-xs text-zinc-400">Installable PWA ready for Patch 1</p>
+<body class='text-slate-100 font-sans'>
+  <div id='hud2d' class='fixed inset-x-0 top-0 z-20 p-3 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/85 to-transparent pointer-events-none'>
+    <div class='pointer-events-auto flex items-center gap-2'>
+      <span class='px-3 py-1 rounded-full bg-cyan-950/90 border border-cyan-400/50 text-xs font-black tracking-wide text-cyan-200'>TARDIS OS</span>
+      <span id='roomLabel' class='text-xs font-bold text-amber-200'>Console Room</span>
+    </div>
+    <div class='pointer-events-auto flex flex-wrap gap-1.5'>
+      <button id='forgeBtn2d' type='button' class='px-2.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold'>+ Forge Room</button>
+      <button id='themeBtn2d' type='button' class='px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold'>Theme</button>
+      <button id='exportBtn2d' type='button' class='px-2.5 py-1.5 rounded-xl bg-slate-800/90 border border-slate-600 text-slate-200 text-xs font-bold'>Backup</button>
+      <button id='vrBtn' type='button' class='px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-black shadow-lg'>Enter VR (Hands)</button>
+    </div>
   </div>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=1');</script>
+  <div id='gestureBar' class='fixed inset-x-0 bottom-0 z-20 p-2.5 text-center text-[11px] bg-black/75 border-t border-cyan-500/25 text-slate-300 pointer-events-none'>
+    <b class='text-cyan-300'>Hand Controls:</b> Index+Thumb Pinch = Click / Teleport • Middle+Thumb Pinch = Snap Turn (L/R) • Touch Console Buttons with Finger • Ring+Thumb (Left) = Debug HUD
+  </div>
+  <script src='./world-graph.js'></script>
+  <script type='module' src='./tardis-app.js'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=1').catch(()=>{});</script>
 </body>
 </html>
