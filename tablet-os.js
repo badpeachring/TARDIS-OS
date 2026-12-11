@@ -38,7 +38,7 @@ function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
     ctx.strokeStyle = accent;
     ctx.lineWidth = active ? 5 : 3;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 14);
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, 14); else ctx.rect(x, y, w, h);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = active ? '#09090b' : '#f8fafc';
