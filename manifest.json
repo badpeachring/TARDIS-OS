@@ -1,0 +1,23 @@
+{
+  "name": "TARDIS OS",
+  "short_name": "TARDIS OS",
+  "start_url": "/TARDIS-OS/",
+  "scope": "/TARDIS-OS/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#18181b",
+  "icons": [
+    {
+      "src": "./icon.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
