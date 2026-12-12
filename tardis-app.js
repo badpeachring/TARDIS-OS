@@ -118,9 +118,9 @@ async function mountImportedWorld(sp) {
   const buf = await readAssetBuffer(sp.dbKey); if (!buf) return setStatus('World missing');
   gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z); worldModelGroup.add(m); syncModelVisibility(); setStatus(sp.name + ' Ready!'); }, () => setStatus('GLB ERR'));
 }
-function syncModelVisibility() { const inMR = tabletSys.ui.passthrough, cur = G.getSpace(G.getState().currentSpaceId); loftGroup.visible = !inMR && cur.id === 'console_room'; worldModelGroup.visible = !inMR && cur.type === 'glb_world'; }
-async function bootSavedLoft() { const s = await readAssetBuffer('loft_glb'); if (s) mountLoftBuffer(s, 'Saved Loft'); }
-document.getElementById('loftFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(); await saveAssetBuffer('loft_glb', b); mountLoftBuffer(b, f.name); e.target.value = ''; });
+function syncModelVisibility() { const inMR = tabletSys.ui.passthrough, cur = G.getSpace(G.getState().currentSpaceId); loftGroup.visible = false; worldModelGroup.visible = !inMR && cur.type === 'glb_world'; }
+async function bootSavedLoft() { loftGroup.visible = false; }
+document.getElementById('loftFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(); await saveAssetBuffer('loft_glb', b); loadSpace(G.getState().currentSpaceId, true); setStatus('Loft loaded on Holo Table!'); e.target.value = ''; });
 document.getElementById('worldFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(), k = 'glb_' + Date.now().toString(36); await saveAssetBuffer(k, b); const sp = G.addImportedWorld(f.name, k); loadSpace(sp.id, false); e.target.value = ''; });
 document.getElementById('holoFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; holoLab.spawnGlbHologram(await f.arrayBuffer(), f.name, getSpawnPointAhead(1.0)); tabletSys.ui.activeTool = 'holo_grab'; tabletSys.redrawAll(); e.target.value = ''; });
 
