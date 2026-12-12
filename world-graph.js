@@ -45,6 +45,7 @@
   }
   let state = loadJson(STATE_KEY, null);
   if (!state || !Array.isArray(state.spaces) || !state.spaces.length) state = defaultState();
+  if (!state.spaces.some(s => s.id === 'web_tools')) state.spaces.splice(1, 0, { id: 'web_tools', name: 'Web Tools Loft', type: 'web_tools', color: '#f472b6' });
   let boards = loadJson(BOARDS_KEY, {});
   let extras = loadJson(EXTRAS_KEY, null);
   if (!extras || !extras.sketches) extras = defaultExtras();
