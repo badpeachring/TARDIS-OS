@@ -327,7 +327,7 @@ renderer.setAnimationLoop((now, frame) => {
         }
       }
       const rTip = skeletonHands.getRightTipWorld();
-      if (rTip && now - lastArmTap > 750) { const lb = skeletonHands.getLeftBtnWorld(btnW); if (lb && rTip.distanceTo(lb) < 0.085) { lastArmTap = now; pulseHaptic(controllers.find(c => c.userData.connected && c.userData.side === 'right')); handleAction('toggle_tablet'); } }
+      if (rTip && now - lastArmTap > 1100) { const lb = skeletonHands.getLeftBtnWorld(btnW); if (lb && lb.y > headW.y - 0.50 && rTip.distanceTo(lb) < 0.052) { camera.getWorldDirection(fwd); const toBtn = lb.clone().sub(headW).normalize(); if (fwd.dot(toBtn) > 0.35) { lastArmTap = now; pulseHaptic(controllers.find(c => c.userData.connected && c.userData.side === 'right')); handleAction('toggle_tablet'); } } }
       const visUi = getVisibleUiPanels();
       if (rTip && now - lastPoke > 420 && visUi.length) { for (const p of visUi) { p.updateMatrixWorld(true); localPt.copy(rTip); p.worldToLocal(localPt); if (Math.abs(localPt.z) < 0.048 && Math.abs(localPt.x) <= p.userData.width / 2 && Math.abs(localPt.y) <= p.userData.height / 2) { if (p.userData.handleUv({ x: localPt.x / p.userData.width + 0.5, y: localPt.y / p.userData.height + 0.5 })) { lastPoke = now; break; } } } }
       const tool = tabletSys.ui.activeTool, gunActive = tool === 'portal_gun' || tool === 'portal_erase', rCtrl = controllers.find(c => c.userData.connected && c.userData.side === 'right') || controllers[1];
