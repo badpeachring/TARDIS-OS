@@ -284,6 +284,20 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     };
   }
 
+  if (space.type === 'web_tools') {
+    return buildWebToolsRoom({ scene, roomGroup, graph, tex, buildPoliceBox, onAction, onSound, onMountTableMap });
+  }
+  if (space.type === 'glb_world') {
+    setSceneBg(scene, 0x0b101b, 0.008);
+    roomGroup.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.35));
+    const sun = new THREE.DirectionalLight(0xfffbeb, 1.15); sun.position.set(10, 18, 10); roomGroup.add(sun);
+    const wf = new THREE.Mesh(new THREE.CircleGeometry(30, 32), new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.16 }));
+    wf.rotation.x = -Math.PI / 2; wf.position.y = -0.02; roomGroup.add(wf); floorMeshes.push(wf);
+    const pBox = buildPoliceBox({ labelTop: 'ENTER TARDIS', labelSub: 'Console Room', onEnter: () => onAction('return_tardis') });
+    pBox.group.position.set(0, 0, 4.8); pBox.group.rotation.y = Math.PI; roomGroup.add(pBox.group);
+    interactables.push(pBox.doorHit); pokeables.push(pBox.doorHit);
+    return { interactables, pokeables, floorMeshes, chalkboards, spawn: new THREE.Vector3(0, 0, 1.6), bounds: { minR: 0, maxR: 28 }, update: () => {} };
+  }
   if (space.type === 'park') {
     setSceneBg(scene, 0x050a18, 0.022);
     roomGroup.add(new THREE.HemisphereLight(0x93c5fd, 0x0b1f14, 0.85));
