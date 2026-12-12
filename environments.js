@@ -301,7 +301,7 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
 
     return {
       interactables, pokeables, floorMeshes, chalkboards,
-      spawn: new THREE.Vector3(0, 0, 3.8), bounds: { minR: 1.68, maxR: 8.2, loftAccess: true },
+      spawn: new THREE.Vector3(0, 0, 3.8), bounds: { minR: 1.68, maxR: 8.2, loftAccess: false },
       update: (now, dt, warpPower) => {
         const spd = 1 + warpPower * 7.5;
         if (anim.rotor) { anim.rotor.rotation.y += dt * 0.9 * spd; anim.rotor.position.y = 2.6 + Math.sin(now * 0.0024 * spd) * (0.42 + warpPower * 0.35); }
