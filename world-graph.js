@@ -3,9 +3,17 @@
   const BOARDS_KEY = 'tardis_os_v2_boards';
   const EXTRAS_KEY = 'tardis_os_v3_extras';
   const MOOD_LIST = ['capaldi', 'midnight', 'golden', 'focus'];
+  const DEFAULT_BOOKMARKS = [
+    { id: 'bm_gemini', name: 'Gemini AI', url: 'https://gemini.google.com/app', color: '#38bdf8', embed: false },
+    { id: 'bm_forge', name: 'App Forge', url: 'https://badpeachring.github.io/App-Forge/', color: '#f472b6', embed: true },
+    { id: 'bm_sketchfab', name: 'Sketchfab GLB', url: 'https://sketchfab.com/3d-models?features=downloadable&sort_by=-likeCount', color: '#4ade80', embed: false },
+    { id: 'bm_os3d', name: 'OpenSource 3D', url: 'https://www.opensource3dassets.com/', color: '#fbbf24', embed: false },
+    { id: 'bm_poly', name: 'Poly Haven', url: 'https://polyhaven.com/models', color: '#fb923c', embed: false },
+    { id: 'bm_scan', name: 'Scaniverse', url: 'https://scaniverse.nianticspatial.com/', color: '#a78bfa', embed: false }
+  ];
   function defaultState() {
     return {
-      version: 3,
+      version: 4,
       currentSpaceId: 'console_room',
       selectedDestId: 'pine_park',
       settings: { mood: 'capaldi', seatedBoost: 0.38, smoothTurn: false, ambientAudio: true },
@@ -21,12 +29,14 @@
     return {
       sketches: {},
       props: {},
+      portals: {},
+      bookmarks: DEFAULT_BOOKMARKS.slice(),
       tasks: [
-        { text: 'Test Left-Hand Master Tablet', done: false },
-        { text: 'Measure room with Laser Tape', done: false },
-        { text: 'Scan Loft Apartment in Scaniverse', done: false },
-        { text: 'Wire ESP32-S3 Sensor Bridge', done: false },
-        { text: 'Connect Cloud Backup Sync', done: false }
+        { text: 'Walk West into The Office Wing', done: false },
+        { text: 'Test Portal Gun on Loft Walls', done: false },
+        { text: 'Import Photorealistic .glb World', done: false },
+        { text: 'Launch App Forge from Office Hub', done: false },
+        { text: 'Wire ESP32-S3 Sensor Bridge', done: false }
       ]
     };
   }
@@ -38,10 +48,16 @@
   let boards = loadJson(BOARDS_KEY, {});
   let extras = loadJson(EXTRAS_KEY, null);
   if (!extras || !extras.sketches) extras = defaultExtras();
+  if (!extras.portals) extras.portals = {};
+  if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
+  let myApps = [
+    { name: 'App-Forge', url: 'https://badpeachring.github.io/App-Forge/', color: '#f472b6' },
+    { name: 'Skill-Tree', url: 'https://badpeachring.github.io/Skill-Tree/', color: '#34d399' }
+  ];
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch {} };
   const saveBoards = () => { try { localStorage.setItem(BOARDS_KEY, JSON.stringify(boards)); } catch {} };
   const saveExtras = () => { try { localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras)); } catch {} };
-  const PALETTE = ['#fb7185', '#a78bfa', '#38bdf8', '#34d399', '#fbbf24', '#f472b6'];
+  const PALETTE = ['#4ade80', '#38bdf8', '#fb7185', '#a78bfa', '#fbbf24', '#34d399', '#f472b6'];
   window.TardisGraph = {
     getState: () => state,
     getSpaces: () => state.spaces,
@@ -49,56 +65,68 @@
     setCurrentSpace: (id) => { if (state.spaces.some(s => s.id === id)) { state.currentSpaceId = id; saveState(); } },
     setSelectedDest: (id) => { if (state.spaces.some(s => s.id === id)) { state.selectedDestId = id; saveState(); } },
     cycleDest: (dir = 1) => {
-      const dests = state.spaces.filter(s => s.id !== 'console_room');
-      if (!dests.length) return state.spaces[0];
-      const idx = Math.max(0, dests.findIndex(s => s.id === state.selectedDestId));
-      const next = dests[(idx + dir + dests.length) % dests.length];
-      state.selectedDestId = next.id;
-      saveState();
-      return next;
+      const list = state.spaces;
+      if (!list.length) return state.spaces[0];
+      const idx = Math.max(0, list.findIndex(s => s.id === state.selectedDestId));
+      let next = list[(idx + dir + list.length) % list.length];
+      if (list.length > 1 && next.id === state.currentSpaceId) next = list[(idx + dir * 2 + list.length * 2) % list.length];
+      state.selectedDestId = next.id; saveState(); return next;
     },
     forgeSpace: (customName) => {
       const n = state.spaces.filter(s => s.type === 'studio').length + 1;
-      const sp = {
-        id: 'studio_' + Date.now().toString(36),
-        name: customName || ('Project Room ' + String(n).padStart(2, '0')),
-        type: 'studio',
-        color: PALETTE[n % PALETTE.length]
-      };
-      state.spaces.push(sp);
-      state.selectedDestId = sp.id;
-      saveState();
-      return sp;
+      const sp = { id: 'studio_' + Date.now().toString(36), name: customName || ('Project Room ' + String(n).padStart(2, '0')), type: 'studio', color: PALETTE[n % PALETTE.length] };
+      state.spaces.push(sp); state.selectedDestId = sp.id; saveState(); return sp;
+    },
+    addImportedWorld: (name, dbKey) => {
+      const raw = String(name || 'Custom World');
+      const noExt = raw.includes('.') ? raw.slice(0, raw.lastIndexOf('.')) : raw;
+      const clean = noExt.split('_').join(' ').split('-').join(' ').trim().slice(0, 22) || 'Custom World';
+      const id = 'world_' + Date.now().toString(36);
+      const sp = { id, name: clean, type: 'glb_world', dbKey, color: PALETTE[state.spaces.length % PALETTE.length] };
+      state.spaces.push(sp); state.selectedDestId = id; saveState(); return sp;
     },
     cycleMood: () => {
       const i = MOOD_LIST.indexOf(state.settings.mood);
-      state.settings.mood = MOOD_LIST[(i + 1) % MOOD_LIST.length];
-      saveState();
-      return state.settings.mood;
+      state.settings.mood = MOOD_LIST[(i + 1) % MOOD_LIST.length]; saveState(); return state.settings.mood;
     },
     setSetting: (k, v) => { state.settings[k] = v; saveState(); },
     getBoardStrokes: (id) => Array.isArray(boards[id]) ? boards[id] : [],
     saveBoardStrokes: (id, strokes) => { boards[id] = strokes; saveBoards(); },
     getSketches: (id) => Array.isArray(extras.sketches[id]) ? extras.sketches[id] : [],
-    addSketch: (id, stroke) => {
-      if (!Array.isArray(extras.sketches[id])) extras.sketches[id] = [];
-      extras.sketches[id].push(stroke);
-      saveExtras();
-    },
-    undoSketch: (id) => {
-      if (Array.isArray(extras.sketches[id]) && extras.sketches[id].length) { extras.sketches[id].pop(); saveExtras(); return true; }
-      return false;
-    },
-    clearSketches: (id) => { extras.sketches[id] = []; saveExtras(); },
+    addSketch: (id, stroke) => { if (!Array.isArray(extras.sketches[id])) extras.sketches[id] = []; extras.sketches[id].push(stroke); saveExtras(); },
+    undoSketch: (id) => { if (Array.isArray(extras.sketches[id]) && extras.sketches[id].length) { extras.sketches[id].pop(); saveExtras(); return true; } return false; },
     getProps: (id) => Array.isArray(extras.props[id]) ? extras.props[id] : [],
-    addProp: (id, prop) => {
-      if (!Array.isArray(extras.props[id])) extras.props[id] = [];
-      extras.props[id].push(prop);
-      saveExtras();
-    },
-    undoProp: (id) => {
-      if (Array.isArray(extras.props[id]) && extras.props[id].length) { extras.props[id].pop(); saveExtras(); return true; }
+    addProp: (id, prop) => { if (!Array.isArray(extras.props[id])) extras.props[id] = []; extras.props[id].push(prop); saveExtras(); },
+    undoProp: (id) => { if (Array.isArray(extras.props[id]) && extras.props[id].length) { extras.props[id].pop(); saveExtras(); return true; } return false; },
+    getPortals: (id) => Array.isArray(extras.portals[id]) ? extras.portals[id] : [],
+    addPortal: (id, p) => { if (!Array.isArray(extras.portals[id])) extras.portals[id] = []; extras.portals[id].push(p); saveExtras(); },
+    removePortal: (id, pid) => {
+      if (!Array.isArray(extras.portals[id])) return false;
+      const before = extras.portals[id].length;
+      extras.portals[id] = extras.portals[id].filter(p => p.id !== pid);
+      if (extras.portals[id].length !== before) { saveExtras(); return true; }
       return false;
+    },
+    getBookmarks: () => extras.bookmarks,
+    addBookmark: (name, url) => {
+      const cleanUrl = url.startsWith('http') ? url.trim() : ('https://' + url.trim());
+      const item = { id: 'bm_' + Date.now().toString(36), name: String(name || 'Saved Site').trim().slice(0, 18), url: cleanUrl, color: PALETTE[extras.bookmarks.length % PALETTE.length], embed: cleanUrl.includes('badpeachring.github.io') };
+      extras.bookmarks.push(item); saveExtras(); return item;
+    },
+    removeBookmark: (id) => { extras.bookmarks = extras.bookmarks.filter(b => b.id !== id); saveExtras(); },
+    getMyApps: () => myApps,
+    fetchMyApps: async () => {
+      try {
+        const owner = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : 'badpeachring';
+        const res = await fetch('https://api.github.com/users/' + owner + '/repos?per_page=100&sort=updated');
+        if (!res.ok) return myApps;
+        const repos = await res.json();
+        const live = (Array.isArray(repos) ? repos : []).filter(r => r.has_pages && r.name.toLowerCase() !== 'tardis-os');
+        if (live.length) {
+          myApps = live.map((r, i) => ({ name: r.name, url: 'https://' + owner + '.github.io/' + r.name + '/', color: PALETTE[i % PALETTE.length] }));
+        }
+      } catch {}
+      return myApps;
     },
     getTasks: () => extras.tasks,
     toggleTask: (idx) => { if (extras.tasks[idx]) { extras.tasks[idx].done = !extras.tasks[idx].done; saveExtras(); } },
@@ -107,7 +135,7 @@
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'tardis-os-v3-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = 'tardis-os-v41-backup-' + new Date().toISOString().slice(0, 10) + '.json';
       a.click();
     }
   };
