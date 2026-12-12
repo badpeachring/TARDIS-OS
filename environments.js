@@ -309,6 +309,7 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
         anim.rings.forEach((rg, idx) => { rg.rotation.z += dt * (idx % 2 === 0 ? 0.14 : -0.19) * spd; });
         anim.fruitOrbs.forEach(o => { o.position.y = o.userData.baseY + Math.sin(now * 0.0025 + o.userData.phase) * 0.035; });
         if (anim.motes) anim.motes.rotation.y += dt * 0.03 * spd;
+        if (anim.holoTable && consoleHoloSpin) anim.holoTable.rotation.y += dt * 0.35;
         if (anim.coreLight) anim.coreLight.intensity = 5.2 + Math.sin(now * 0.008) * warpPower * 5.0;
       }
     };
