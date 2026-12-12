@@ -32,7 +32,7 @@ function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
 
 export function createTabletSystem({ graph, onAction, onSound }) {
   const ui = {
-    tab: 'iron', travelPage: 0, pinned: false, visible: true, wallVisible: false, wallScale: 1.0,
+    tab: 'travel', travelPage: 0, pinned: true, visible: false, wallVisible: false, wallScale: 1.0,
     passthrough: false, activeTool: 'pointer', sketchColorIdx: 0, levelActive: false,
     scanVisible: false, scanSummary: 'Tap SCAN ROOM in Passthrough', holoSummary: 'No Hologram',
     explodePct: 0, fps: 0, measureText: 'Iron Lab v5.0 Ready', timerSec: 1500, timerRunning: false
