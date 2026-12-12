@@ -38,7 +38,7 @@ function buildPoliceBox({ labelTop, labelSub, onEnter }) {
   return { group: g, doorHit };
 }
 
-export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onAction, onSound }) {
+export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onAction, onSound, onMountTableMap }) {
   const interactables = [], pokeables = [], floorMeshes = [], chalkboards = [];
   const state = graph.getState();
   const mood = MOODS[state.settings.mood] || MOODS.capaldi;
