@@ -7,7 +7,7 @@ function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
   const group = new THREE.Group();
   const back = new THREE.Mesh(new THREE.BoxGeometry(width + 0.022, height + 0.022, 0.012), new THREE.MeshStandardMaterial({ color: 0x110e0c, roughness: 0.35, metalness: 0.8 })); back.position.z = -0.007; group.add(back);
   const rim = new THREE.Mesh(new THREE.BoxGeometry(width + 0.028, height + 0.028, 0.008), new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.28, metalness: 0.85 })); rim.position.z = -0.009; group.add(rim);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.96 })); screen.position.z = 0.001; group.add(screen);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.97, side: THREE.DoubleSide })); screen.position.z = 0.004; group.add(screen);
   const regions = [];
   const clearRegions = () => { regions.length = 0; };
   const drawBtn = (x, y, w, h, label, sub, accent, active, fn) => {
