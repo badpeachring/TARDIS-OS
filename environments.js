@@ -181,6 +181,47 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     });
     roomGroup.add(treeGrp);
 
+    const holoIsland = new THREE.Group(); holoIsland.position.set(3.55, 0, 2.05); holoIsland.rotation.y = -0.78;
+    holoIsland.add(new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.86, 1.45), woodMat).translateY(0.43));
+    holoIsland.add(new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.06, 1.56), brassMat).translateY(0.88));
+    const hPad = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 1.34), new THREE.MeshBasicMaterial({ color: 0x061b29 }));
+    hPad.rotation.x = -Math.PI / 2; hPad.position.y = 0.915; holoIsland.add(hPad);
+    const hGrid = new THREE.GridHelper(1.38, 10, 0x22d3ee, 0x0e4466); hGrid.position.y = 0.92; holoIsland.add(hGrid);
+    const consoleDiorama = new THREE.Group(); consoleDiorama.position.set(0, 0.94, 0); holoIsland.add(consoleDiorama);
+    anim.holoTable = consoleDiorama;
+    const hLbl = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.24), new THREE.MeshBasicMaterial({ map: makePanelTex('HOLOGRAM TABLE', 'VIEW & JUMP INTO SCANS', '#22d3ee', '#04101a'), side: THREE.DoubleSide }));
+    hLbl.position.set(0, 1.92, 0); holoIsland.add(hLbl);
+    let hChoices = [], hIdx = 0;
+    const buildHChoices = () => {
+      const l = [{ id: 'loft_standalone', name: 'SCANNED LOFT', dbKey: 'loft_glb', jumpAction: 'jump_loft' }];
+      graph.getSpaces().forEach(s => { if (s.type === 'glb_world') l.push({ id: s.id, name: s.name, dbKey: s.dbKey, jumpAction: 'warp_direct' }); });
+      l.push({ id: 'web_tools', name: 'WEB TOOLS LOFT', dbKey: null, jumpAction: 'warp_direct' });
+      hChoices = l;
+    };
+    const refreshHTable = () => {
+      buildHChoices(); hIdx = (hIdx + hChoices.length) % hChoices.length;
+      const cur = hChoices[hIdx];
+      hLbl.material.map?.dispose();
+      hLbl.material.map = makePanelTex(cur.name.slice(0, 18).toUpperCase(), 'HOLOGRAM PREVIEW • JUMP IN', '#22d3ee', '#04101a');
+      hLbl.material.needsUpdate = true;
+      onMountTableMap?.(consoleDiorama, cur);
+    };
+    const addHBtn = (x, t, s, c, fn) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.05, 0.16), new THREE.MeshBasicMaterial({ map: makePanelTex(t, s, c, '#07131e') }));
+      b.position.set(x, 0.92, 0.78); b.rotation.x = 0.4; b.userData = { isButton: true, onActivate: fn };
+      holoIsland.add(b); interactables.push(b); pokeables.push(b);
+    };
+    addHBtn(-0.64, '< PREV', 'SCAN', '#38bdf8', () => { hIdx--; onSound?.(520, 0.05); refreshHTable(); });
+    addHBtn(-0.21, 'NEXT >', 'SCAN', '#38bdf8', () => { hIdx++; onSound?.(520, 0.05); refreshHTable(); });
+    addHBtn(0.22, 'JUMP IN', 'ENTER 1:1', '#4ade80', () => {
+      const cur = hChoices[hIdx]; if (!cur) return;
+      onSound?.(760, 0.1);
+      if (cur.jumpAction === 'jump_loft') onAction('jump_loft');
+      else onAction('warp_direct', cur.id);
+    });
+    addHBtn(0.64, 'SPIN', 'ROTATE', '#fbbf24', () => { consoleHoloSpin = !consoleHoloSpin; onSound?.(480, 0.05); });
+    roomGroup.add(holoIsland); refreshHTable();
+
     // Police Box Doors
     const targetDest = graph.getSpace(state.selectedDestId);
     const pBox = buildPoliceBox({ labelTop: 'STEP OUTSIDE', labelSub: targetDest.name, onEnter: () => onAction('enter_dest') });
