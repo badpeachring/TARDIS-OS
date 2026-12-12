@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
 import { makePanelTex } from './textures.js?v=31';
+import { buildWebToolsRoom } from './web-tools-room.js?v=52';
 
 export const MOODS = {
   capaldi:  { name: 'Capaldi Amber', fog: 0x0b0806, hemiTop: 0xffe4b5, hemiBot: 0x1a120b, core: 0xf59e0b, accent: 0x38bdf8, rotor: 0xfbbf24, wallTint: 0xffffff },
