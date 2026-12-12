@@ -88,7 +88,7 @@ export function createTabletSystem({ graph, onAction, onSound }) {
         drawBtn(24 + col * 494, 162 + row * 98, 476, 86, sp.name.slice(0, 20), isHere ? 'YOU ARE HERE' : (isSel ? 'PORTAL TARGET' : 'TAP TO LOCK'), sp.color || '#38bdf8', isSel, () => onAction('select_dest', sp.id));
       });
       drawBtn(24, 466, 236, 88, 'PORTAL GUN', 'SHOOT WALL', '#4ade80', ui.activeTool === 'portal_gun', () => onAction('set_tool', ui.activeTool === 'portal_gun' ? 'pointer' : 'portal_gun'));
-      drawBtn(272, 466, 236, 88, 'VWORP JUMP', 'TARDIS FLIGHT', '#fbbf24', false, () => onAction('engage_flight'));
+      drawBtn(272, 466, 236, 88, 'WEB TOOLS', 'MAP & LOFT', '#f472b6', false, () => onAction('warp_direct', 'web_tools'));
       drawBtn(520, 466, 236, 88, '+ FORGE ROOM', 'NEW STUDIO', '#34d399', false, () => onAction('forge_space'));
       drawBtn(768, 466, 232, 88, 'NEXT PAGE', 'PG ' + (ui.travelPage + 1) + '/' + pages, '#38bdf8', false, () => { ui.travelPage = (ui.travelPage + 1) % pages; onSound?.(500, 0.05); drawHandTablet(); });
       drawBtn(24, 568, 636, 74, 'INSTANT WARP -> ' + dest.name.slice(0, 16), '', '#fb7185', false, () => onAction('enter_dest'));
