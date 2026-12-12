@@ -189,5 +189,7 @@ export function createTabletSystem({ graph, onAction, onSound }) {
   }
   function tickTimer() { if (ui.timerRunning && ui.timerSec > 0) { ui.timerSec--; if (ui.timerSec === 0) { ui.timerRunning = false; onSound?.(880, 0.3); } if (wallGroup.visible) drawWallPanels(); } }
   redrawAll();
-  return { handTabletGroup, wallGroup, panels, ui, SKETCH_COLORS, redrawAll, summonWall, tickTimer };
+  function summonMainScreen(headPos, headDir) { const f = headDir.clone(); f.y = 0; if (f.lengthSq() < 0.001) f.set(0, 0, -1); f.normalize(); handTabletGroup.position.set(headPos.x + f.x * 0.88, Math.max(0.95, headPos.y - 0.08), headPos.z + f.z * 0.88); handTabletGroup.lookAt(headPos.x, headPos.y - 0.02, headPos.z); handTabletGroup.visible = true; ui.visible = true; drawHandTablet(); }
+  function hideMainScreen() { handTabletGroup.visible = false; ui.visible = false; }
+  return { handTabletGroup, wallGroup, panels, ui, SKETCH_COLORS, redrawAll, summonMainScreen, hideMainScreen, summonWall, tickTimer };
 }
