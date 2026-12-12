@@ -118,7 +118,7 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     } else {
       drawBtn(24, 164, 312, 112, ui.passthrough ? 'TARDIS VR' : 'PASSTHROUGH', 'MIXED REALITY', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
       drawBtn(356, 164, 312, 112, ui.wallVisible ? 'HIDE MR WALL' : 'SUMMON WALL', '3-PANEL HUD', '#38bdf8', ui.wallVisible, () => onAction('toggle_wall'));
-      drawBtn(688, 164, 312, 112, 'WALL SIZE', Math.round(ui.wallScale * 100) + '%', '#a78bfa', false, () => onAction('cycle_wall_scale'));
+      drawBtn(688, 164, 312, 112, 'FLOOR TELEPORT', st.settings.floorTeleport === false ? 'OFF' : 'ON', '#fbbf24', st.settings.floorTeleport !== false, () => onAction('toggle_teleport'));
       drawBtn(24, 292, 312, 112, 'HEIGHT +', Math.round(st.settings.seatedBoost * 100) + ' cm', '#34d399', false, () => onAction('height_delta', 0.1));
       drawBtn(356, 292, 312, 112, 'HEIGHT -', 'LOWER VIEW', '#38bdf8', false, () => onAction('height_delta', -0.1));
       drawBtn(688, 292, 312, 112, 'TURN MODE', st.settings.smoothTurn ? 'SMOOTH' : 'SNAP 30', '#fbbf24', false, () => onAction('toggle_turn'));
