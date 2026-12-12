@@ -105,7 +105,7 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
       rib.rotation.y = a + Math.PI / SIDES; roomGroup.add(rib);
       for (let row = 0; row < 2; row++) {
         for (let col = -1; col <= 1; col++) {
-          if ((i === 6 || i === 3) && row === 1) dummy.position.set(0, -50, 0);
+          if (i === 6 && row === 1) dummy.position.set(0, -50, 0);
           else {
             const off = dist - 0.14;
             dummy.position.set(Math.sin(a) * off + Math.cos(a) * (col * 1.28), row === 0 ? 5.65 : 2.35, Math.cos(a) * off - Math.sin(a) * (col * 1.28));
