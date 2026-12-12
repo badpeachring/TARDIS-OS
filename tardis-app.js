@@ -342,7 +342,7 @@ renderer.setAnimationLoop((now, frame) => {
         if (c.userData.side !== 'left' && ab.length) { const aH = raycaster.intersectObjects(ab, false); if (aH.length) { aimDot.position.copy(aH[0].point); aimDot.material.color.setHex(0xfbbf24); showDot = true; return; } }
         if (visUi.length) { const uH = raycaster.intersectObjects(visUi, false); if (uH.length) { aimDot.position.copy(uH[0].point); aimDot.material.color.setHex(0x38bdf8); showDot = true; return; } }
         if (!gunActive && tool !== 'holo_grab' && cbM.length) { const cH = raycaster.intersectObjects(cbM, false); if (cH.length) { aimDot.position.copy(cH[0].point); aimDot.material.color.set(cH[0].object.userData.boardApi.getActiveColor()); showDot = true; return; } }
-        if (!gunActive && tool !== 'holo_grab' && !showRet && !tabletSys.ui.passthrough && env) { const fH = raycaster.intersectObjects(env.floorMeshes, false); if (fH.length && fH[0].distance < 20) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { reticle.position.set(p.x, 0.025, p.z); showRet = true; } } }
+        if (!gunActive && tool !== 'holo_grab' && !showRet && !tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false && raycaster.ray.origin.y > headW.y - 0.45 && raycaster.ray.direction.y > -0.72) { const fH = raycaster.intersectObjects(env.floorMeshes, false); if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { reticle.position.set(p.x, 0.025, p.z); showRet = true; } } }
       });
       reticle.visible = showRet; aimDot.visible = showDot;
       hands.forEach(hand => {
