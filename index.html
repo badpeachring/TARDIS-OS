@@ -3,8 +3,8 @@
 <head>
   <meta charset='UTF-8'>
   <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
-  <title>TARDIS OS • Capaldi Sanctuary</title>
-  <link rel='manifest' href='manifest.json?v=31'>
+  <title>TARDIS OS • Office & Multiverse</title>
+  <link rel='manifest' href='manifest.json?v=41'>
   <script src='https://cdn.tailwindcss.com'></script>
   <script type='importmap'>
   {
@@ -19,22 +19,57 @@
 <body class='text-amber-50 font-sans'>
   <div id='hud2d' class='fixed inset-x-0 top-0 z-20 p-3 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/90 via-black/60 to-transparent pointer-events-none'>
     <div class='pointer-events-auto flex items-center gap-2'>
-      <span class='px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/50 text-xs font-black tracking-wider text-amber-200'>TARDIS OS v3.1</span>
-      <span id='roomLabel' class='text-xs font-bold text-cyan-200'>Capaldi Console Room</span>
+      <span class='px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-400/60 text-xs font-black tracking-wider text-emerald-300'>TARDIS OS v4.1</span>
+      <span id='roomLabel' class='text-xs font-bold text-amber-200'>Capaldi Console Room</span>
     </div>
     <div class='pointer-events-auto flex flex-wrap gap-1.5'>
+      <button id='officeDockBtn' type='button' class='px-2.5 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/60 text-sky-200 text-xs font-black'>Office Apps & Web</button>
       <label class='px-2.5 py-1.5 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/50 text-fuchsia-200 text-xs font-bold cursor-pointer'>Load Loft .glb<input id='loftFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
-      <button id='warpBtn2d' type='button' class='px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold'>Warp</button>
+      <label class='px-2.5 py-1.5 rounded-xl bg-lime-500/25 border border-lime-400/50 text-lime-200 text-xs font-bold cursor-pointer'>+ World .glb<input id='worldFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
       <button id='exportBtn2d' type='button' class='px-2.5 py-1.5 rounded-xl bg-slate-800/90 border border-slate-600 text-slate-200 text-xs font-bold'>Backup</button>
       <button id='mrBtn' type='button' class='px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-black shadow-lg'>Passthrough Wall</button>
       <button id='vrBtn' type='button' class='px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow-lg'>Enter TARDIS (VR+MR)</button>
     </div>
   </div>
-  <div id='gestureBar' class='fixed inset-x-0 bottom-0 z-20 p-2 text-center text-[11px] bg-black/80 border-t border-amber-500/25 text-amber-100/85 pointer-events-none'>
-    <b class='text-amber-300'>Left Hand:</b> Master Tablet • <b class='text-cyan-300'>Right Hand:</b> Pinch/Trigger/Poke • <b class='text-emerald-300'>Loft Archway:</b> Walk east (+X) straight into your loaded .glb loft scan
+  <div id='officeDock' class='hidden fixed inset-3 z-40 rounded-2xl bg-[#0b0e17]/95 border border-amber-400/45 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl'>
+    <div class='p-3 border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-2 bg-black/50'>
+      <div class='flex items-center gap-2'>
+        <span class='text-xs font-black uppercase tracking-wider text-amber-300'>TARDIS Office Browser & App Hub</span>
+        <span id='dockActiveTitle' class='text-[11px] font-mono text-cyan-300'>Select an App or Bookmark</span>
+      </div>
+      <div class='flex items-center gap-1.5'>
+        <button id='dockPopoutBtn' type='button' class='px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-xs font-bold'>Pop Out Tab</button>
+        <button id='dockCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/80 text-white text-xs font-bold'>Close</button>
+      </div>
+    </div>
+    <div class='flex-1 grid grid-cols-1 md:grid-cols-12 min-h-0'>
+      <div class='md:col-span-4 border-r border-slate-800 p-3 overflow-y-auto space-y-3 bg-black/30'>
+        <div>
+          <div class='text-[10px] font-black uppercase tracking-wider text-emerald-300 mb-1.5'>My App Forge Apps (Run Live Inside)</div>
+          <div id='dockAppsList' class='grid grid-cols-2 gap-1.5'></div>
+        </div>
+        <div>
+          <div class='text-[10px] font-black uppercase tracking-wider text-amber-300 mb-1.5'>Saved Websites & 3D Libraries</div>
+          <div id='dockSitesList' class='space-y-1.5'></div>
+        </div>
+        <div class='pt-2 border-t border-slate-800 space-y-1.5'>
+          <div class='text-[10px] font-black uppercase tracking-wider text-cyan-300'>+ Save New Site (Syncs to 3D Office Wall)</div>
+          <input id='newSiteName' type='text' placeholder='Label (e.g. BlenderKit)' class='w-full bg-black/70 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none'>
+          <input id='newSiteUrl' type='url' placeholder='https://...' class='w-full bg-black/70 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none'>
+          <button id='addSiteBtn' type='button' class='w-full py-1.5 rounded-lg bg-cyan-400 text-slate-950 font-black text-xs'>Save Bookmark</button>
+        </div>
+      </div>
+      <div class='md:col-span-8 flex flex-col bg-[#05070e] min-h-[280px]'>
+        <div id='dockNotice' class='p-2 text-[11px] bg-amber-950/50 border-b border-amber-500/30 text-amber-200'>Your App Forge apps run directly below. External sites (Gemini, Sketchfab, Poly Haven) open as Quest Browser tabs so you can pin them beside TARDIS OS.</div>
+        <iframe id='dockFrame' class='flex-1 w-full bg-slate-950 border-0' allow='clipboard-read; clipboard-write; microphone'></iframe>
+      </div>
+    </div>
   </div>
-  <script src='./world-graph.js?v=31'></script>
-  <script type='module' src='./tardis-app.js?v=31'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=31').catch(()=>{});</script>
+  <div id='gestureBar' class='fixed inset-x-0 bottom-0 z-20 p-2 text-center text-[11px] bg-black/80 border-t border-emerald-500/30 text-amber-100/85 pointer-events-none'>
+    <b class='text-sky-300'>West Archway:</b> Walk straight into The Office • <b class='text-fuchsia-300'>East Archway:</b> Walk straight into Scanned Loft • <b class='text-lime-300'>Portal Gun:</b> Shoot walls to anchor permanent portals
+  </div>
+  <script src='./world-graph.js?v=41'></script>
+  <script type='module' src='./tardis-app.js?v=41'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=41').catch(()=>{});</script>
 </body>
 </html>
