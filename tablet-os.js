@@ -38,8 +38,8 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     explodePct: 0, fps: 0, measureText: 'Iron Lab v5.0 Ready', timerSec: 1500, timerRunning: false
   };
   const SKETCH_COLORS = ['#fbbf24', '#38bdf8', '#34d399', '#fb7185', '#f8fafc'];
-  const handPanel = makeUiPanel(0.30, 0.22, 1024, 750, 0xd4a046);
-  const handTabletGroup = new THREE.Group(); handTabletGroup.add(handPanel.group);
+  const handPanel = makeUiPanel(0.72, 0.52, 1024, 750, 0xd4a046);
+  const handTabletGroup = new THREE.Group(); handTabletGroup.add(handPanel.group); handTabletGroup.visible = false;
   const wallGroup = new THREE.Group(); wallGroup.visible = false;
   const wallLeft = makeUiPanel(0.76, 0.66, 900, 780, 0x38bdf8); wallLeft.group.position.set(-0.98, 0, 0.20); wallLeft.group.rotation.y = 0.34;
   const wallCenter = makeUiPanel(1.12, 0.70, 1200, 750, 0xfbbf24);
