@@ -192,7 +192,8 @@ async function handleAction(action, payload) {
     else if (action === 'engage_flight') { if (tabletSys.ui.passthrough) setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playVworp(); warpTimer = 3.1; pendingWarpDest = st.selectedDestId; }
     else if (action === 'enter_dest') { if (tabletSys.ui.passthrough) setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playVworp(); loadSpace(st.selectedDestId, false); }
     else if (action === 'return_tardis') { setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playTone(520, 0.11, 'triangle'); loadSpace('console_room', false); }
-    else if (action === 'jump_loft') { setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); if (st.currentSpaceId !== 'console_room') loadSpace('console_room', false); playerRig.position.x = 10.6; playerRig.position.z = 0; playerRig.rotation.y = -Math.PI / 2; playTone(620, 0.08); setStatus('Entered Loft'); }
+    else if (action === 'jump_loft') { setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); let lSp = G.getSpaces().find(s => s.dbKey === 'loft_glb'); if (!lSp) lSp = G.addImportedWorld('Scanned Loft', 'loft_glb'); playVworp(); loadSpace(lSp.id, false); }
+    else if (action === 'toggle_teleport') { const cur = st.settings.floorTeleport !== false; G.setSetting('floorTeleport', !cur); playTone(520, 0.06); tabletSys.redrawAll(); }
     else if (action === 'open_url' && payload) {
       playTone(720, 0.07);
       if (!renderer.xr.isPresenting) { renderOfficeDockLists(); openInOfficeDock(payload.name, payload.url, !!payload.embed); }
