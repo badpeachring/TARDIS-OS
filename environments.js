@@ -98,18 +98,8 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     let rIdx = 0;
     for (let i = 0; i < SIDES; i++) {
       const a = (i / SIDES) * Math.PI * 2, dist = R * Math.cos(Math.PI / SIDES);
-      if (i === 3) {
-        // Open Copper Loft Archway on East Wall (+X)
-        const upperWall = new THREE.Mesh(new THREE.BoxGeometry(wallW, H - 3.3, 0.2), wallMat);
-        upperWall.position.set(Math.sin(a) * dist, 3.3 + (H - 3.3) / 2, Math.cos(a) * dist); upperWall.rotation.y = a; roomGroup.add(upperWall);
-        const archTop = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.24, 0.44), brassMat);
-        archTop.position.set(Math.sin(a) * dist, 3.3, Math.cos(a) * dist); archTop.rotation.y = a; roomGroup.add(archTop);
-        const archSign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.46), new THREE.MeshBasicMaterial({ map: makePanelTex('LOFT APARTMENT ANNEX', 'WALK STRAIGHT THROUGH', '#fbbf24', '#120d0a') }));
-        archSign.position.set(dist - 0.26, 3.55, 0); archSign.rotation.y = -Math.PI / 2; roomGroup.add(archSign);
-      } else {
-        const wall = new THREE.Mesh(sharedWallGeo, wallMat);
-        wall.position.set(Math.sin(a) * dist, H / 2, Math.cos(a) * dist); wall.rotation.y = a; roomGroup.add(wall);
-      }
+      const wall = new THREE.Mesh(sharedWallGeo, wallMat);
+      wall.position.set(Math.sin(a) * dist, H / 2, Math.cos(a) * dist); wall.rotation.y = a; roomGroup.add(wall);
       const rib = new THREE.Mesh(sharedRibGeo, ribMat);
       rib.position.set(Math.sin(a + Math.PI / SIDES) * (dist - 0.1), H / 2, Math.cos(a + Math.PI / SIDES) * (dist - 0.1));
       rib.rotation.y = a + Math.PI / SIDES; roomGroup.add(rib);
