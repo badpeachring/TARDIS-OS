@@ -63,8 +63,7 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     // Main Circular Floor + Walkable Loft Annex Pad
     const mainFloor = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.12, SIDES), new THREE.MeshStandardMaterial({ map: tex.grateFloor, roughness: 0.55, metalness: 0.45 }));
     mainFloor.position.y = -0.06; roomGroup.add(mainFloor); floorMeshes.push(mainFloor);
-    const loftWalkPad = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ color: 0x0b0a09, transparent: true, opacity: 0.35 }));
-    loftWalkPad.rotation.x = -Math.PI / 2; loftWalkPad.position.set(15.2, -0.02, 0); roomGroup.add(loftWalkPad); floorMeshes.push(loftWalkPad);
+    let consoleHoloSpin = true;
 
     const daisTrim = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.045, 8, 40), new THREE.MeshBasicMaterial({ color: mood.core }));
     daisTrim.rotation.x = Math.PI / 2; daisTrim.position.y = 0.02; roomGroup.add(daisTrim);
