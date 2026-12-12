@@ -54,7 +54,7 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     ctx.fillStyle = '#18130e'; ctx.fillRect(0, 0, cw, 78);
     ctx.fillStyle = '#38bdf8'; ctx.font = '900 26px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v5 • STARK LAB', 22, 46);
     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 19px monospace'; ctx.fillText(ui.fps + ' FPS', 440, 46);
-    drawBtn(590, 12, 195, 52, ui.pinned ? 'DOCK HAND' : 'PIN AIR', '', '#38bdf8', ui.pinned, () => { ui.pinned = !ui.pinned; onSound?.(540, 0.06); redrawAll(); });
+    drawBtn(590, 12, 195, 52, 'CLOSE [X]', '', '#f43f5e', false, () => onAction('toggle_tablet'));
     drawBtn(800, 12, 200, 52, ui.passthrough ? 'TARDIS VR' : 'PASSTHRU', '', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
 
     // 5 Clean Navigation Tabs
