@@ -354,7 +354,7 @@ renderer.setAnimationLoop((now, frame) => {
           if (!tCb && !gunActive && tool !== 'holo_grab' && now - lastPoke > 500) { for (const b of getAllButtons()) { b.getWorldPosition(btnW); if (tipW.distanceTo(btnW) < 0.095) { lastPoke = now; b.userData.onActivate(); break; } } }
         }
         if (!tabletSys.ui.passthrough && th && mid && th.visible && mid.visible && th.position.lengthSq() > 0.0001) { const mp = th.position.distanceTo(mid.position) < 0.022; if (mp && !hand.userData.midPinch) { playerRig.rotation.y += hand.userData.side === 'left' ? Math.PI / 6 : -Math.PI / 6; playTone(440, 0.05); } hand.userData.midPinch = mp; }
-        if (hand.userData.side === 'left' && th && rg && th.visible && rg.visible && th.position.lengthSq() > 0.0001) { const rp = th.position.distanceTo(rg.position) < 0.022; if (rp && !hand.userData.ringPinch) handleAction('toggle_tablet'); hand.userData.ringPinch = rp; }
+        hand.userData.ringPinch = false;
       });
     }
     renderer.render(scene, camera);
