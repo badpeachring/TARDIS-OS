@@ -12,63 +12,62 @@ const PAIRS = [
 const JOINTS = [...new Set(PAIRS.flat())];
 
 export function createSkeletonHands({ playerRig, onToggleScreen }) {
-  const boneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.35, emissive: 0x0ea5e9, emissiveIntensity: 0.18 });
-  const jointMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.6 });
+  const boneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.35, emissive: 0x0ea5e9, emissiveIntensity: 0.16 });
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.6 });
   const cuffMat = new THREE.MeshStandardMaterial({ color: 0xc89643, roughness: 0.3, metalness: 0.85 });
-  const boneGeo = new THREE.CylinderGeometry(0.0052, 0.0052, 1, 6);
-  const jointGeo = new THREE.SphereGeometry(0.0072, 8, 8);
+  const ctrlBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.65 });
+  const boneGeo = new THREE.CylinderGeometry(0.0048, 0.0048, 1, 6);
+  const jointGeo = new THREE.SphereGeometry(0.0068, 8, 8);
   let armBtnFace = null, armBtnRing = null, armBtnHit = null;
 
   function makeArm(side) {
     const root = new THREE.Group(); root.visible = false; playerRig.add(root);
-    const forearm = new THREE.Group();
-    const rBone = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.25, 8), boneMat);
-    rBone.rotation.x = Math.PI / 2; rBone.position.set(side === 'left' ? 0.016 : -0.016, 0, 0.13);
-    const uBone = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.25, 8), boneMat);
-    uBone.rotation.x = Math.PI / 2; uBone.position.set(side === 'left' ? -0.016 : 0.016, -0.004, 0.13);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0045, 8, 18), cuffMat); cuff.position.set(0, 0, 0.025);
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), jointMat); elbow.position.set(0, -0.002, 0.26);
-    forearm.add(rBone, uBone, cuff, elbow); root.add(forearm);
 
+    // Shared Wrist Cuff Anchor (follows bare wrist OR controller wrist)
+    const cuffAnchor = new THREE.Group();
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0045, 8, 18), cuffMat);
+    cuff.position.set(0, 0, 0.04); cuffAnchor.add(cuff);
     if (side === 'left') {
-      const bg = new THREE.Group(); bg.position.set(0, 0.044, 0.115);
-      bg.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.02, 16), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.8 })));
-      armBtnRing = new THREE.Mesh(new THREE.TorusGeometry(0.040, 0.005, 8, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      armBtnRing.rotation.x = Math.PI / 2; armBtnRing.position.y = 0.009; bg.add(armBtnRing);
-      armBtnFace = new THREE.Mesh(new THREE.CircleGeometry(0.034, 18), new THREE.MeshBasicMaterial({ map: makePanelTex('MENU', 'TAP', '#38bdf8', '#07131f'), side: THREE.DoubleSide }));
-      armBtnFace.rotation.x = -Math.PI / 2; armBtnFace.position.y = 0.012; bg.add(armBtnFace);
-      armBtnHit = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
-      armBtnHit.position.y = 0.015; armBtnHit.userData = { isArmToggle: true, isButton: true, onActivate: () => onToggleScreen?.() };
-      bg.add(armBtnHit); forearm.add(bg);
+      const bg = new THREE.Group(); bg.position.set(0, 0.044, 0.09);
+      bg.add(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.040, 0.018, 16), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.8 })));
+      armBtnRing = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.0045, 8, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      armBtnRing.rotation.x = Math.PI / 2; armBtnRing.position.y = 0.008; bg.add(armBtnRing);
+      armBtnFace = new THREE.Mesh(new THREE.CircleGeometry(0.032, 18), new THREE.MeshBasicMaterial({ map: makePanelTex('MENU', 'TAP', '#38bdf8', '#07131f'), side: THREE.DoubleSide }));
+      armBtnFace.rotation.x = -Math.PI / 2; armBtnFace.position.y = 0.011; bg.add(armBtnFace);
+      armBtnHit = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
+      armBtnHit.position.y = 0.012; armBtnHit.userData = { isArmToggle: true, isButton: true, onActivate: () => onToggleScreen?.() };
+      bg.add(armBtnHit); cuffAnchor.add(bg);
     }
+    root.add(cuffAnchor);
+
+    // 1. Sleek Ergonomic Controller Shell (shown ONLY when holding Quest controllers — NO stiff bones!)
+    const ctrlVisual = new THREE.Group();
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.019, 0.115, 10), ctrlBodyMat);
+    handle.rotation.x = Math.PI / 2 + 0.32; handle.position.set(0, -0.025, 0.015); ctrlVisual.add(handle);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.030, 0.024, 16), ctrlBodyMat);
+    head.position.set(0, 0.012, -0.035); ctrlVisual.add(head);
+    const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0038, 8, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    glowRing.rotation.x = Math.PI / 2; glowRing.position.set(0, 0.024, -0.035); ctrlVisual.add(glowRing);
+    const trigMesh = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.022, 0.012), cuffMat);
+    trigMesh.position.set(0, -0.012, -0.048); ctrlVisual.add(trigMesh);
+    root.add(ctrlVisual);
+
+    // 2. Real Bare-Hand Skeleton (shown ONLY when controllers are set down and Quest hand tracking is active)
+    const handVisual = new THREE.Group();
     const jMesh = {}, jPos = {};
     JOINTS.forEach(n => {
       const m = new THREE.Mesh(jointGeo, n.endsWith('-tip') ? cuffMat : jointMat);
-      m.scale.setScalar(n === 'wrist' ? 1.5 : (n.endsWith('-tip') ? 0.95 : 0.85));
-      root.add(m); jMesh[n] = m; jPos[n] = new THREE.Vector3();
+      m.scale.setScalar(n === 'wrist' ? 1.4 : (n.endsWith('-tip') ? 0.9 : 0.82));
+      handVisual.add(m); jMesh[n] = m; jPos[n] = new THREE.Vector3();
     });
-    const bMesh = PAIRS.map(() => { const m = new THREE.Mesh(boneGeo, boneMat); root.add(m); return m; });
-    return { side, root, forearm, jMesh, jPos, bMesh, tipWorld: new THREE.Vector3(), active: false };
+    const bMesh = PAIRS.map(() => { const m = new THREE.Mesh(boneGeo, boneMat); handVisual.add(m); return m; });
+    root.add(handVisual);
+
+    return { side, root, cuffAnchor, ctrlVisual, handVisual, trigMesh, jMesh, jPos, bMesh, tipWorld: new THREE.Vector3(), wristWorld: new THREE.Vector3(), active: false, mode: 'none', truePinch: false };
   }
 
   const arms = { left: makeArm('left'), right: makeArm('right') };
-  const vTmp = new THREE.Vector3(), pLoc = new THREE.Vector3();
-
-  function poseFromController(arm, grip, trig, sqz) {
-    const s = arm.side === 'left' ? 1 : -1, bp = grip.position, bq = grip.quaternion;
-    arm.forearm.position.copy(bp); arm.forearm.quaternion.copy(bq);
-    const put = (n, x, y, z) => { pLoc.set(x, y, z).applyQuaternion(bq).add(bp); arm.jPos[n].copy(pLoc); arm.jMesh[n].position.copy(pLoc); arm.jMesh[n].visible = true; };
-    put('wrist', 0, 0, 0);
-    put('thumb-metacarpal', s * 0.026, -0.008, -0.028); put('thumb-phalanx-proximal', s * 0.044, -0.004, -0.056);
-    put('thumb-phalanx-distal', s * 0.052, 0.002, -0.082); put('thumb-tip', s * 0.054, 0.005, -0.102);
-    [{ p: 'index-finger', x: s * 0.024, l: 0.028, c: trig * 0.9 }, { p: 'middle-finger', x: s * 0.006, l: 0.031, c: sqz * 0.95 }, { p: 'ring-finger', x: s * -0.012, l: 0.029, c: sqz * 0.95 }, { p: 'pinky-finger', x: s * -0.028, l: 0.023, c: sqz * 0.95 }].forEach(f => {
-      const c = f.c;
-      put(f.p + '-metacarpal', f.x * 0.85, 0.004, -0.048); put(f.p + '-phalanx-proximal', f.x, 0.006, -0.088);
-      const y1 = 0.004 - c * 0.024, z1 = -0.088 - f.l * (1 - c * 0.35); put(f.p + '-phalanx-intermediate', f.x, y1, z1);
-      const y2 = y1 - c * 0.028, z2 = z1 - f.l * 0.85 * (1 - c * 0.65); put(f.p + '-phalanx-distal', f.x, y2, z2);
-      put(f.p + '-tip', f.x, y2 - c * 0.018, z2 - f.l * 0.72 * (1 - c * 0.82));
-    });
-  }
+  const vTmp = new THREE.Vector3();
 
   function alignBones(arm) {
     for (let i = 0; i < PAIRS.length; i++) {
@@ -86,20 +85,32 @@ export function createSkeletonHands({ playerRig, onToggleScreen }) {
     ['left', 'right'].forEach(side => {
       const arm = arms[side]; let src = null;
       if (session) { for (const s of session.inputSources) { if (s.handedness === side) { src = s; break; } } }
-      if (!src) { arm.root.visible = false; arm.active = false; return; }
+      if (!src) { arm.root.visible = false; arm.active = false; arm.mode = 'none'; arm.truePinch = false; return; }
       if (src.hand) {
         const hand = hands.find(h => h.userData.connected && h.userData.side === side), j = hand?.joints, w = j?.['wrist'];
-        if (!w || !w.visible || w.position.lengthSq() < 0.00001) { arm.root.visible = false; arm.active = false; return; }
-        arm.root.visible = true; arm.active = true;
-        arm.forearm.position.copy(w.position); arm.forearm.quaternion.copy(w.quaternion);
+        if (!w || !w.visible || w.position.lengthSq() < 0.00001) { arm.root.visible = false; arm.active = false; arm.truePinch = false; return; }
+        arm.root.visible = true; arm.active = true; arm.mode = 'hand';
+        arm.ctrlVisual.visible = false; arm.handVisual.visible = true;
+        arm.cuffAnchor.position.copy(w.position); arm.cuffAnchor.quaternion.copy(w.quaternion);
         JOINTS.forEach(n => { const jt = j[n]; if (jt && jt.visible && jt.position.lengthSq() > 0.00001) { arm.jPos[n].copy(jt.position); arm.jMesh[n].position.copy(jt.position); arm.jMesh[n].visible = true; } else arm.jMesh[n].visible = false; });
-        alignBones(arm); arm.jMesh['index-finger-tip'].getWorldPosition(arm.tipWorld);
+        alignBones(arm);
+        arm.jMesh['index-finger-tip'].getWorldPosition(arm.tipWorld);
+        arm.jMesh['wrist'].getWorldPosition(arm.wristWorld);
+        // Strict skin-to-skin pinch check (< 1.9cm) so moving thumb up/down NEVER false-clicks
+        const th = j['thumb-tip'], idx = j['index-finger-tip'];
+        arm.truePinch = !!(th && idx && th.visible && idx.visible && th.position.distanceTo(idx.position) < 0.019);
       } else {
         const grip = grips.find(g => g.userData.connected && g.userData.side === side);
         if (!grip || grip.position.lengthSq() < 0.00001) { arm.root.visible = false; arm.active = false; return; }
-        arm.root.visible = true; arm.active = true;
-        poseFromController(arm, grip, src.gamepad?.buttons?.[0]?.value || 0, src.gamepad?.buttons?.[1]?.value || 0);
-        alignBones(arm); arm.jMesh['index-finger-tip'].getWorldPosition(arm.tipWorld);
+        arm.root.visible = true; arm.active = true; arm.mode = 'controller'; arm.truePinch = true;
+        arm.ctrlVisual.visible = true; arm.handVisual.visible = false;
+        arm.ctrlVisual.position.copy(grip.position); arm.ctrlVisual.quaternion.copy(grip.quaternion);
+        arm.cuffAnchor.position.copy(grip.position); arm.cuffAnchor.quaternion.copy(grip.quaternion);
+        const trig = src.gamepad?.buttons?.[0]?.value || 0;
+        arm.trigMesh.position.z = -0.048 + trig * 0.012;
+        arm.ctrlVisual.getWorldPosition(arm.wristWorld);
+        arm.tipWorld.set(0, 0.012, -0.065).applyQuaternion(grip.quaternion).add(grip.position);
+        playerRig.localToWorld(arm.tipWorld);
       }
     });
   }
@@ -110,6 +121,8 @@ export function createSkeletonHands({ playerRig, onToggleScreen }) {
   }
   return {
     arms, update, setScreenOpenVisual,
+    isTruePinch: (side) => !!arms[side]?.truePinch,
+    isHandRaised: (side, headY) => !!(arms[side]?.active && (arms[side].mode === 'controller' || arms[side].wristWorld.y > headY - 0.36)),
     getArmButtonHit: () => (arms.left.active && armBtnHit ? [armBtnHit] : []),
     getRightTipWorld: () => (arms.right.active ? arms.right.tipWorld : null),
     getLeftBtnWorld: (out) => (arms.left.active && armBtnHit ? armBtnHit.getWorldPosition(out) : null)
