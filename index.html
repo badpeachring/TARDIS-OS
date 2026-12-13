@@ -3,8 +3,8 @@
 <head>
   <meta charset='UTF-8'>
   <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
-  <title>TARDIS OS v5.5 • Clean Controls</title>
-  <link rel='manifest' href='manifest.json?v=55'>
+  <title>TARDIS OS v5.6 • Anytime Editor & Webhooks</title>
+  <link rel='manifest' href='manifest.json?v=56'>
   <script src='https://cdn.tailwindcss.com'></script>
   <script type='importmap'>
   {
@@ -19,18 +19,38 @@
 <body class='text-amber-50 font-sans'>
   <div id='hud2d' class='fixed inset-x-0 top-0 z-20 p-3 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/90 via-black/60 to-transparent pointer-events-none'>
     <div class='pointer-events-auto flex items-center gap-2'>
-      <span class='px-3 py-1 rounded-full bg-cyan-950/95 border border-cyan-400/70 text-xs font-black tracking-wider text-cyan-200'>TARDIS OS v5.5</span>
+      <span class='px-3 py-1 rounded-full bg-emerald-950/95 border border-emerald-400/70 text-xs font-black tracking-wider text-emerald-200'>TARDIS OS v5.6</span>
       <span id='roomLabel' class='text-xs font-bold text-amber-200'>Capaldi Console Room</span>
     </div>
     <div class='pointer-events-auto flex flex-wrap gap-1.5'>
-      <button id='webToolsBtn2d' type='button' class='px-2.5 py-1.5 rounded-xl bg-pink-500/25 border border-pink-400/60 text-pink-200 text-xs font-black'>Web Tools Loft</button>
+      <button id='webhookModalBtn' type='button' class='px-2.5 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 text-xs font-black'>Webhooks</button>
+      <button id='webToolsBtn2d' type='button' class='px-2.5 py-1.5 rounded-xl bg-pink-500/25 border border-pink-400/60 text-pink-200 text-xs font-bold'>Web Tools</button>
       <button id='officeDockBtn' type='button' class='px-2.5 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/60 text-sky-200 text-xs font-bold'>Apps & Web</button>
-      <label class='px-2.5 py-1.5 rounded-xl bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 text-xs font-bold cursor-pointer'>+ Hologram .glb<input id='holoFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
-      <label class='px-2.5 py-1.5 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/50 text-fuchsia-200 text-xs font-bold cursor-pointer'>Load Loft .glb<input id='loftFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
-      <label class='px-2.5 py-1.5 rounded-xl bg-lime-500/25 border border-lime-400/50 text-lime-200 text-xs font-bold cursor-pointer'>+ World .glb<input id='worldFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+      <label class='px-2.5 py-1.5 rounded-xl bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 text-xs font-bold cursor-pointer'>+ Holo .glb<input id='holoFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+      <label class='px-2.5 py-1.5 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/50 text-fuchsia-200 text-xs font-bold cursor-pointer'>Load Loft<input id='loftFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+      <label class='px-2.5 py-1.5 rounded-xl bg-lime-500/25 border border-lime-400/50 text-lime-200 text-xs font-bold cursor-pointer'>+ World<input id='worldFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
       <button id='exportBtn2d' type='button' class='px-2.5 py-1.5 rounded-xl bg-slate-800/90 border border-slate-600 text-slate-200 text-xs font-bold'>Backup</button>
       <button id='mrBtn' type='button' class='px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-black shadow-lg'>AR Lab</button>
       <button id='vrBtn' type='button' class='px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow-lg'>Enter TARDIS (VR+MR)</button>
+    </div>
+  </div>
+  <div id='webhookModal' class='hidden fixed inset-3 z-50 rounded-2xl bg-[#090d16]/95 border border-emerald-400/50 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-2xl mx-auto my-auto max-h-[88vh]'>
+    <div class='p-3 border-b border-slate-800 flex items-center justify-between bg-black/50'>
+      <span class='text-xs font-black uppercase tracking-wider text-emerald-300'>3D Webhook Panel Manager</span>
+      <button id='whCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/80 text-white text-xs font-bold'>Close</button>
+    </div>
+    <div class='p-3 overflow-y-auto space-y-3 text-xs'>
+      <div class='p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-100'>Create any webhook below, then tap <b>Drop in Room</b> (or <b>+ WEBHOOK</b> on your VR Master Screen) to place a clickable 3D button in any room.</div>
+      <div class='grid grid-cols-1 sm:grid-cols-2 gap-2'>
+        <input id='whNameIn' type='text' placeholder='Label (e.g. Shop Lights)' class='bg-black/70 border border-slate-700 rounded-lg px-2.5 py-2 text-white outline-none'>
+        <select id='whMethodIn' class='bg-black/70 border border-slate-700 rounded-lg px-2.5 py-2 text-white outline-none'><option value='POST'>POST (Send JSON)</option><option value='GET'>GET (Trigger / Fetch)</option></select>
+      </div>
+      <input id='whUrlIn' type='url' placeholder='https://your-webhook-url...' class='w-full bg-black/70 border border-slate-700 rounded-lg px-2.5 py-2 text-white outline-none'>
+      <textarea id='whBodyIn' rows='2' placeholder='Optional JSON body (e.g. {&quot;action&quot;:&quot;toggle&quot;})' class='w-full bg-black/70 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-[11px] outline-none'></textarea>
+      <button id='whSaveBtn' type='button' class='w-full py-2 rounded-xl bg-emerald-400 text-slate-950 font-black'>+ Save Webhook</button>
+      <div id='whStatusOut' class='font-mono text-[11px] text-cyan-300'></div>
+      <div class='text-[10px] font-black uppercase tracking-wider text-amber-300 pt-1'>Saved Webhooks</div>
+      <div id='whList' class='space-y-2'></div>
     </div>
   </div>
   <div id='officeDock' class='hidden fixed inset-3 z-40 rounded-2xl bg-[#0b0e17]/95 border border-amber-400/45 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl'>
@@ -61,11 +81,11 @@
       </div>
     </div>
   </div>
-  <div id='gestureBar' class='fixed inset-x-0 bottom-0 z-20 p-2 text-center text-[11px] bg-black/80 border-t border-cyan-500/30 text-amber-100/85 pointer-events-none'>
-    <b class='text-cyan-300'>Left Wrist Button / X:</b> Toggle Screen • <b class='text-emerald-300'>Hands at Rest:</b> Auto-Locked in Lap/Bed • <b class='text-amber-300'>Controllers:</b> L-Stick Walk, R-Stick Turn
+  <div id='gestureBar' class='fixed inset-x-0 bottom-0 z-20 p-2 text-center text-[11px] bg-black/80 border-t border-emerald-500/30 text-amber-100/85 pointer-events-none'>
+    <b class='text-cyan-300'>Left Wrist / X:</b> Master Screen • <b class='text-emerald-300'>EDIT Tab:</b> Select, Move, Rotate, Delete Anything + Live Webhooks • <b class='text-amber-300'>Left Y:</b> Instant Undo
   </div>
-  <script src='./world-graph.js?v=52'></script>
-  <script type='module' src='./tardis-app.js?v=55'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=55').catch(()=>{});</script>
+  <script src='./world-graph.js?v=56'></script>
+  <script type='module' src='./tardis-app.js?v=56'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=56').catch(()=>{});</script>
 </body>
 </html>
