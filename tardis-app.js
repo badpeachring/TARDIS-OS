@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProceduralTextures, makePanelTex } from './textures.js?v=31';
-import { buildSpaceEnvironment } from './environments.js?v=53';
+import { buildSpaceEnvironment } from './environments.js?v=55';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
 import { createTabletSystem } from './tablet-os.js?v=53';
 import { createPortalGunModel, createPortalMesh, playPortalSound } from './portal-gun.js?v=41';
 import { createRoomScanner } from './room-scanner.js?v=50';
 import { createHoloLab } from './holo-lab.js?v=50';
-import { createSkeletonHands } from './skeleton-hands.js?v=52';
+import { createSkeletonHands } from './skeleton-hands.js?v=55';
 
 const G = window.TardisGraph;
 const tex = createProceduralTextures();
@@ -35,7 +35,7 @@ scene.add(roomGroup, loftGroup, worldModelGroup, editsGroup, portalsGroup, measu
 
 let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null;
 let spawnedBoards = [], activePortals = [], measureStartPt = null, liveSketchPts = null, liveSketchLine = null, sketchCtrl = null, portalCooldownUntil = 0;
-let currentDockUrl = 'https://badpeachring.github.io/App-Forge/';
+let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0;
 
 const levelGrp = new THREE.Group(); levelGrp.visible = false;
 levelGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.5 })));
@@ -53,13 +53,11 @@ function getSpawnPointAhead(dist = 0.85) { const { pos, dir } = getHeadPose(); r
 function isWalkable(x, z) {
   if (tabletSys.ui.passthrough) return true; if (!env) return false;
   if (env.bounds.rect) { const b = env.bounds.rect; return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ; }
-  const r = Math.hypot(x, z); if (r >= env.bounds.minR && r <= env.bounds.maxR) return true;
-  if (env.bounds.loftAccess && x > 5.5 && x < 26.0 && Math.abs(z) < 10.0) return true;
-  return false;
+  const r = Math.hypot(x, z); return r >= env.bounds.minR && r <= env.bounds.maxR;
 }
 function syncPortalGunDisplay() { const t = tabletSys.ui.activeTool, show = t === 'portal_gun' || t === 'portal_erase'; portalGun.group.visible = show && renderer.xr.isPresenting; if (show) portalGun.setMode(t, G.getSpace(G.getState().selectedDestId).name); }
 
-// === OFFICE APP DOCK (RUNS YOUR APPS LIVE!) ===
+// === OFFICE APP DOCK ===
 function renderOfficeDockLists() {
   const aEl = document.getElementById('dockAppsList'), sEl = document.getElementById('dockSitesList'); if (!aEl || !sEl) return;
   aEl.innerHTML = '';
@@ -78,7 +76,7 @@ document.getElementById('dockPopoutBtn').onclick = () => { if (currentDockUrl) w
 document.getElementById('webToolsBtn2d').onclick = () => handleAction('warp_direct', 'web_tools');
 document.getElementById('addSiteBtn').onclick = () => { const n = document.getElementById('newSiteName').value.trim(), u = document.getElementById('newSiteUrl').value.trim(); if (!n || !u) return alert('Enter label and URL.'); G.addBookmark(n, u); document.getElementById('newSiteName').value = ''; document.getElementById('newSiteUrl').value = ''; renderOfficeDockLists(); tabletSys.redrawAll(); };
 
-// === INDEXEDDB 3D LOADER + WAR TABLE MINIATURE DIORAMA ===
+// === INDEXEDDB 3D LOADER + HOLOGRAM TABLE DIORAMAS ===
 const gltfLoader = new GLTFLoader();
 function openAssetDb() { return new Promise((res, rej) => { const r = indexedDB.open('tardis_loft_db', 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('files')) r.result.createObjectStore('files'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function saveAssetBuffer(k, buf) { const db = await openAssetDb(); return new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(buf, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
@@ -90,7 +88,6 @@ async function mountTableMapDiorama(targetGrp, choice) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.56, 0.06, 8), new THREE.MeshBasicMaterial({ color: 0x0ea5e9, wireframe: true })).translateY(0.04));
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.45, 6), new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true })).translateY(0.26));
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.015, 6, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })).rotateX(Math.PI / 2).translateZ(-0.46));
     targetGrp.add(g);
   };
   if (!choice?.dbKey) { buildHoloFallback(); return; }
@@ -104,22 +101,12 @@ async function mountTableMapDiorama(targetGrp, choice) {
     targetGrp.add(m);
   }, () => buildHoloFallback());
 }
-function mountLoftBuffer(buf, label = 'Loft Scan') {
-  disposeGroup(loftGroup);
-  gltfLoader.parse(buf, '', gltf => {
-    const m = gltf.scene, b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
-    m.position.set(9.4 + sz.x * 0.5 - c.x, -b.min.y, -c.z); loftGroup.add(m);
-    const l = new THREE.PointLight(0xfff1d6, 2.2, 18); l.position.set(12.5, 3.0, 0); loftGroup.add(l);
-    syncModelVisibility(); setStatus(label + ' mounted!');
-  }, err => alert('Loft .glb error: ' + (err?.message || err)));
-}
 async function mountImportedWorld(sp) {
   disposeGroup(worldModelGroup); if (sp.type !== 'glb_world' || !sp.dbKey) return;
   const buf = await readAssetBuffer(sp.dbKey); if (!buf) return setStatus('World missing');
   gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z); worldModelGroup.add(m); syncModelVisibility(); setStatus(sp.name + ' Ready!'); }, () => setStatus('GLB ERR'));
 }
 function syncModelVisibility() { const inMR = tabletSys.ui.passthrough, cur = G.getSpace(G.getState().currentSpaceId); loftGroup.visible = false; worldModelGroup.visible = !inMR && cur.type === 'glb_world'; }
-async function bootSavedLoft() { loftGroup.visible = false; }
 document.getElementById('loftFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(); await saveAssetBuffer('loft_glb', b); loadSpace(G.getState().currentSpaceId, true); setStatus('Loft loaded on Holo Table!'); e.target.value = ''; });
 document.getElementById('worldFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(), k = 'glb_' + Date.now().toString(36); await saveAssetBuffer(k, b); const sp = G.addImportedWorld(f.name, k); loadSpace(sp.id, false); e.target.value = ''; });
 document.getElementById('holoFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; holoLab.spawnGlbHologram(await f.arrayBuffer(), f.name, getSpawnPointAhead(1.0)); tabletSys.ui.activeTool = 'holo_grab'; tabletSys.redrawAll(); e.target.value = ''; });
@@ -130,7 +117,7 @@ function firePortalGun(ray) {
   const curKey = activeSpaceKey(); let destId = G.getState().selectedDestId;
   if (destId === curKey) destId = (G.getSpaces().find(s => s.id !== curKey) || G.getSpaces()[0]).id;
   const targets = []; if (roomScanner.group.visible) targets.push(roomScanner.group);
-  if (!tabletSys.ui.passthrough) { targets.push(roomGroup); if (loftGroup.visible) targets.push(loftGroup); if (worldModelGroup.visible) targets.push(worldModelGroup); }
+  if (!tabletSys.ui.passthrough) { targets.push(roomGroup); if (worldModelGroup.visible) targets.push(worldModelGroup); }
   const hits = targets.length ? raycaster.intersectObjects(targets, true).filter(h => h.object.isMesh && h.face && !h.object.userData?.isUiPanel && !h.object.userData?.isPortal) : [];
   let pos, quat; const dummy = new THREE.Object3D(), { pos: hp } = getHeadPose();
   if (hits.length && hits[0].distance < 18) {
@@ -219,7 +206,7 @@ async function handleAction(action, payload) {
 const reticle = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 24), new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })); reticle.rotation.x = -Math.PI / 2; reticle.visible = false; scene.add(reticle);
 const aimDot = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); aimDot.visible = false; scene.add(aimDot);
 function placeMeasurePoint(pt) {
-  if (!measureStartPt) { disposeGroup(measureGroup); measureStartPt = pt.clone(); measureGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfbbf24 })).position.copy(pt) && measureGroup.children[0] || new THREE.Object3D()); playTone(620, 0.06); setStatus('Point A set — tap Point B'); }
+  if (!measureStartPt) { disposeGroup(measureGroup); measureStartPt = pt.clone(); const dot = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfbbf24 })); dot.position.copy(pt); measureGroup.add(dot); playTone(620, 0.06); setStatus('Point A set — tap Point B'); }
   else { const m = measureStartPt.distanceTo(pt), ins = m * 39.3701, ft = Math.floor(ins / 12), rIn = (ins % 12).toFixed(1), lbl = ft + 'ft ' + rIn + 'in (' + m.toFixed(2) + 'm)'; measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([measureStartPt, pt]), new THREE.LineBasicMaterial({ color: 0x38bdf8 }))); const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.14), new THREE.MeshBasicMaterial({ map: makePanelTex(lbl, ins.toFixed(1) + ' in', '#38bdf8', '#090d16'), side: THREE.DoubleSide })); bg.position.lerpVectors(measureStartPt, pt, 0.5); bg.position.y += 0.09; bg.lookAt(getHeadPose().pos); measureGroup.add(bg); measureStartPt = null; playTone(840, 0.09); setStatus(lbl); }
 }
 function startAirSketch(p, c) { liveSketchPts = [p.clone()]; sketchCtrl = c; liveSketchLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(liveSketchPts), new THREE.LineBasicMaterial({ color: tabletSys.SKETCH_COLORS[tabletSys.ui.sketchColorIdx] })); scene.add(liveSketchLine); }
@@ -228,8 +215,9 @@ function finishAirSketch() { if (!liveSketchPts) return; scene.remove(liveSketch
 const raycaster = new THREE.Raycaster(), tempMat = new THREE.Matrix4(), controllers = [], grips = [], hands = [];
 for (let i = 0; i < 2; i++) {
   const ctrl = renderer.xr.getController(i), lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 });
-  ctrl.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -5)]), lineMat));
-  ctrl.userData = { side: i === 0 ? 'left' : 'right', connected: false, inputSource: null, lineMat, drawingBoard: null };
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -5)]), lineMat);
+  ctrl.add(line);
+  ctrl.userData = { side: i === 0 ? 'left' : 'right', connected: false, inputSource: null, line, lineMat, drawingBoard: null };
   ctrl.addEventListener('connected', e => { ctrl.userData.connected = true; ctrl.userData.inputSource = e.data; if (e.data?.handedness) ctrl.userData.side = e.data.handedness; });
   ctrl.addEventListener('disconnected', () => { ctrl.userData.connected = false; ctrl.userData.inputSource = null; });
   ctrl.addEventListener('selectstart', () => onRaySelectStart(ctrl));
@@ -239,7 +227,7 @@ for (let i = 0; i < 2; i++) {
   grip.addEventListener('connected', e => { grip.userData.connected = true; if (e.data?.handedness) grip.userData.side = e.data.handedness; });
   grip.addEventListener('disconnected', () => { grip.userData.connected = false; });
   playerRig.add(grip); grips.push(grip);
-  const hand = renderer.xr.getHand(i); hand.userData = { side: i === 0 ? 'left' : 'right', connected: false, midPinch: false, ringPinch: false, fingerBoard: null };
+  const hand = renderer.xr.getHand(i); hand.userData = { side: i === 0 ? 'left' : 'right', connected: false, fingerBoard: null };
   hand.addEventListener('connected', e => { hand.userData.connected = true; if (e.data?.handedness) hand.userData.side = e.data.handedness; });
   hand.addEventListener('disconnected', () => { hand.userData.connected = false; });
   playerRig.add(hand); hands.push(hand);
@@ -251,8 +239,19 @@ function getAllButtons() { const l = []; activePortals.forEach(pm => l.push(pm.h
 function castFromCtrl(ctrl) { ctrl.updateMatrixWorld(true); tempMat.identity().extractRotation(ctrl.matrixWorld); raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld); raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMat).normalize(); }
 function onRaySelectStart(ctrl) {
   try {
+    const now = performance.now();
+    const isHand = !!(ctrl.userData.inputSource && ctrl.userData.inputSource.hand);
+    const side = ctrl.userData.side;
     castFromCtrl(ctrl);
-    if (ctrl.userData.side !== 'left') { const ab = skeletonHands.getArmButtonHit(); ab.forEach(b => b.updateMatrixWorld(true)); const ah = ab.length ? raycaster.intersectObjects(ab, false) : []; if (ah.length && ah[0].object.userData.onActivate) { pulseHaptic(ctrl); ah[0].object.userData.onActivate(); return; } }
+    // STRICT BARE-HAND SAFETY GATE: blocks bed/lap clicks AND thumb up/down jitter!
+    if (isHand) {
+      if (now - lastHandClick < 350) return;
+      if (!skeletonHands.isHandRaised(side, headW.y)) return;
+      if (raycaster.ray.direction.y < -0.58) return;
+      if (!skeletonHands.isTruePinch(side)) return;
+      lastHandClick = now;
+    }
+    if (side !== 'left') { const ab = skeletonHands.getArmButtonHit(); ab.forEach(b => b.updateMatrixWorld(true)); const ah = ab.length ? raycaster.intersectObjects(ab, false) : []; if (ah.length && ah[0].object.userData.onActivate) { pulseHaptic(ctrl); ah[0].object.userData.onActivate(); return; } }
     const visUi = getVisibleUiPanels(); visUi.forEach(p => p.updateMatrixWorld(true));
     const uH = raycaster.intersectObjects(visUi, false); if (uH.length && uH[0].uv) { pulseHaptic(ctrl); uH[0].object.userData.handleUv(uH[0].uv); return; }
     if (tabletSys.ui.activeTool === 'holo_grab') { if (holoLab.tryGrab(ctrl, raycaster)) { pulseHaptic(ctrl); return; } }
@@ -262,7 +261,10 @@ function onRaySelectStart(ctrl) {
     const bH = raycaster.intersectObjects(getAllButtons(), false); if (bH.length && bH[0].object.userData.onActivate) { pulseHaptic(ctrl); bH[0].object.userData.onActivate(); return; }
     if (tabletSys.ui.activeTool === 'sketch') { startAirSketch(raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.22), ctrl); return; }
     if (tabletSys.ui.activeTool === 'measure') { const sf = []; if (roomScanner.group.visible) sf.push(roomScanner.group); if (!tabletSys.ui.passthrough && env) env.floorMeshes.forEach(m => sf.push(m)); const sH = sf.length ? raycaster.intersectObjects(sf, true).filter(h => h.object.isMesh) : []; placeMeasurePoint(sH.length ? sH[0].point : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.35)); return; }
-    if (!tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false) { const handRaised = raycaster.ray.origin.y > headW.y - 0.45 && raycaster.ray.direction.y > -0.72; if (handRaised) { const fH = raycaster.intersectObjects(env.floorMeshes, false); if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { playerRig.position.x = p.x; playerRig.position.z = p.z; playTone(320, 0.05); } } } }
+    if (!tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false) {
+      const fH = raycaster.intersectObjects(env.floorMeshes, false);
+      if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { playerRig.position.x = p.x; playerRig.position.z = p.z; playTone(320, 0.05); } }
+    }
   } catch (err) { setStatus('SEL ERR: ' + (err?.message || err)); }
 }
 
@@ -295,7 +297,7 @@ window.addEventListener('resize', () => { camera.aspect = window.innerWidth / wi
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tipW = new THREE.Vector3(), localPt = new THREE.Vector3(), btnW = new THREE.Vector3(), anchorW = new THREE.Vector3(), headW = new THREE.Vector3(), qTmp = new THREE.Quaternion(), eulTmp = new THREE.Euler();
 let lastNow = performance.now(), frames = 0, lastFps = lastNow, lastPoke = 0, lastArmTap = 0, snapLatched = false, xBtnLatched = false, bBtnLatched = false;
-loadSpace(G.getState().currentSpaceId); bootSavedLoft(); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
+loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);
 
 renderer.setAnimationLoop((now, frame) => {
@@ -312,49 +314,66 @@ renderer.setAnimationLoop((now, frame) => {
       const session = renderer.xr.getSession();
       skeletonHands.update(session, grips, hands);
       if (now > portalCooldownUntil && activePortals.length) { for (const pm of activePortals) { if (Math.hypot(headW.x - pm.group.position.x, headW.z - pm.group.position.z) < 0.68 && Math.abs(headW.y - pm.group.position.y) < 1.35) { warpViaPortal(pm.portalData.destId); break; } } }
+      // Seated Controller Thumbsticks ONLY (Zero bare-hand accidental turning!)
       if (session && env) {
         for (const src of session.inputSources) {
+          if (src.hand) continue;
           const gp = src.gamepad; if (!gp || !gp.axes) continue;
           const ax = gp.axes.length >= 4 ? gp.axes[2] : (gp.axes[0] || 0), ay = gp.axes.length >= 4 ? gp.axes[3] : (gp.axes[1] || 0);
           if (src.handedness === 'left') {
             const xP = !!(gp.buttons?.[4]?.pressed); if (xP && !xBtnLatched) handleAction('toggle_tablet'); xBtnLatched = xP;
-            if (!tabletSys.ui.passthrough && (Math.abs(ax) > 0.14 || Math.abs(ay) > 0.14)) { camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 0.0001) fwd.normalize(); right.crossVectors(fwd, up).normalize(); const spd = 2.85 * dt, nx = playerRig.position.x + (fwd.x * -ay + right.x * ax) * spd, nz = playerRig.position.z + (fwd.z * -ay + right.z * ax) * spd; if (isWalkable(nx, nz)) { playerRig.position.x = nx; playerRig.position.z = nz; } }
+            if (!tabletSys.ui.passthrough && (Math.abs(ax) > 0.18 || Math.abs(ay) > 0.18)) { camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 0.0001) fwd.normalize(); right.crossVectors(fwd, up).normalize(); const spd = 2.85 * dt, nx = playerRig.position.x + (fwd.x * -ay + right.x * ax) * spd, nz = playerRig.position.z + (fwd.z * -ay + right.z * ax) * spd; if (isWalkable(nx, nz)) { playerRig.position.x = nx; playerRig.position.z = nz; } }
           }
           if (src.handedness === 'right') {
             const bP = !!(gp.buttons?.[5]?.pressed); if (bP && !bBtnLatched) handleAction('next_dest'); bBtnLatched = bP;
-            if (!tabletSys.ui.passthrough) { if (G.getState().settings.smoothTurn) { if (Math.abs(ax) > 0.16) playerRig.rotation.y -= ax * 1.85 * dt; } else { if (Math.abs(ax) > 0.62 && !snapLatched) { playerRig.rotation.y += ax > 0 ? -Math.PI / 6 : Math.PI / 6; snapLatched = true; } else if (Math.abs(ax) < 0.25) snapLatched = false; } if (Math.abs(ay) > 0.35) { const ny = Math.max(0, Math.min(0.8, playerRig.position.y - ay * 0.55 * dt)); playerRig.position.y = ny; G.setSetting('seatedBoost', +ny.toFixed(2)); } }
+            if (!tabletSys.ui.passthrough) { if (G.getState().settings.smoothTurn) { if (Math.abs(ax) > 0.25) playerRig.rotation.y -= ax * 1.85 * dt; } else { if (Math.abs(ax) > 0.70 && !snapLatched) { playerRig.rotation.y += ax > 0 ? -Math.PI / 6 : Math.PI / 6; snapLatched = true; } else if (Math.abs(ax) < 0.28) snapLatched = false; } if (Math.abs(ay) > 0.42) { const ny = Math.max(0, Math.min(0.8, playerRig.position.y - ay * 0.55 * dt)); playerRig.position.y = ny; G.setSetting('seatedBoost', +ny.toFixed(2)); } }
           }
         }
       }
+      // Deliberate Left-Wrist Button Tap (only when left wrist is lifted up in front of your face)
       const rTip = skeletonHands.getRightTipWorld();
-      if (rTip && now - lastArmTap > 1100) { const lb = skeletonHands.getLeftBtnWorld(btnW); if (lb && lb.y > headW.y - 0.50 && rTip.distanceTo(lb) < 0.052) { camera.getWorldDirection(fwd); const toBtn = lb.clone().sub(headW).normalize(); if (fwd.dot(toBtn) > 0.35) { lastArmTap = now; pulseHaptic(controllers.find(c => c.userData.connected && c.userData.side === 'right')); handleAction('toggle_tablet'); } } }
+      if (rTip && now - lastArmTap > 1100) {
+        const lb = skeletonHands.getLeftBtnWorld(btnW);
+        if (lb && lb.y > headW.y - 0.42 && rTip.distanceTo(lb) < 0.048) {
+          camera.getWorldDirection(fwd);
+          if (fwd.dot(lb.clone().sub(headW).normalize()) > 0.42) {
+            lastArmTap = now; pulseHaptic(controllers.find(c => c.userData.connected && c.userData.side === 'right')); handleAction('toggle_tablet');
+          }
+        }
+      }
       const visUi = getVisibleUiPanels();
-      if (rTip && now - lastPoke > 420 && visUi.length) { for (const p of visUi) { p.updateMatrixWorld(true); localPt.copy(rTip); p.worldToLocal(localPt); if (Math.abs(localPt.z) < 0.048 && Math.abs(localPt.x) <= p.userData.width / 2 && Math.abs(localPt.y) <= p.userData.height / 2) { if (p.userData.handleUv({ x: localPt.x / p.userData.width + 0.5, y: localPt.y / p.userData.height + 0.5 })) { lastPoke = now; break; } } } }
+      if (rTip && skeletonHands.isHandRaised('right', headW.y) && now - lastPoke > 450 && visUi.length) {
+        for (const p of visUi) { p.updateMatrixWorld(true); localPt.copy(rTip); p.worldToLocal(localPt); if (Math.abs(localPt.z) < 0.042 && Math.abs(localPt.x) <= p.userData.width / 2 && Math.abs(localPt.y) <= p.userData.height / 2) { if (p.userData.handleUv({ x: localPt.x / p.userData.width + 0.5, y: localPt.y / p.userData.height + 0.5 })) { lastPoke = now; break; } } }
+      }
       const tool = tabletSys.ui.activeTool, gunActive = tool === 'portal_gun' || tool === 'portal_erase', rCtrl = controllers.find(c => c.userData.connected && c.userData.side === 'right') || controllers[1];
       portalGun.group.visible = gunActive; if (gunActive && rCtrl) { rCtrl.getWorldPosition(anchorW); rCtrl.getWorldQuaternion(qTmp); portalGun.group.position.copy(anchorW); portalGun.group.quaternion.copy(qTmp); }
-      controllers.forEach(c => c.userData.lineMat.color.setHex(tool === 'portal_gun' ? 0x4ade80 : (tool === 'holo_grab' ? 0x22d3ee : (tool === 'portal_erase' ? 0xf43f5e : 0x38bdf8))));
       if (tabletSys.ui.levelActive && rCtrl) { rCtrl.getWorldPosition(anchorW); levelGrp.position.copy(anchorW); levelGrp.position.y += 0.09; rCtrl.getWorldQuaternion(qTmp); levelGrp.quaternion.copy(qTmp); eulTmp.setFromQuaternion(qTmp, 'YXZ'); const rd = THREE.MathUtils.radToDeg(eulTmp.z); lvlBubble.position.x = THREE.MathUtils.clamp(-rd * 0.006, -0.15, 0.15); lvlBubble.material.color.setHex(Math.abs(rd) < 1.2 ? 0x22c55e : 0xf43f5e); levelGrp.visible = true; }
       let showRet = false, showDot = false; const cbM = getAllChalkboards().map(b => b.mesh), ab = skeletonHands.getArmButtonHit();
       controllers.forEach(c => {
-        if (!c.userData.connected) return; castFromCtrl(c);
+        if (!c.userData.connected) { c.userData.line.visible = false; return; }
+        const isHand = !!(c.userData.inputSource && c.userData.inputSource.hand);
+        const raised = !isHand || skeletonHands.isHandRaised(c.userData.side, headW.y);
+        c.userData.line.visible = raised;
+        c.userData.lineMat.color.setHex(tool === 'portal_gun' ? 0x4ade80 : (tool === 'holo_grab' ? 0x22d3ee : (tool === 'portal_erase' ? 0xf43f5e : 0x38bdf8)));
+        if (!raised) return;
+        castFromCtrl(c);
         if (sketchCtrl === c && liveSketchPts) { const pt = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.22); if (pt.distanceTo(liveSketchPts[liveSketchPts.length - 1]) > 0.012) { liveSketchPts.push(pt); liveSketchLine.geometry.setFromPoints(liveSketchPts); } return; }
         if (c.userData.drawingBoard) { const h = raycaster.intersectObject(c.userData.drawingBoard.mesh, false); if (h.length && h[0].uv) { c.userData.drawingBoard.moveStroke(h[0].uv); aimDot.position.copy(h[0].point); showDot = true; } return; }
         if (c.userData.side !== 'left' && ab.length) { const aH = raycaster.intersectObjects(ab, false); if (aH.length) { aimDot.position.copy(aH[0].point); aimDot.material.color.setHex(0xfbbf24); showDot = true; return; } }
         if (visUi.length) { const uH = raycaster.intersectObjects(visUi, false); if (uH.length) { aimDot.position.copy(uH[0].point); aimDot.material.color.setHex(0x38bdf8); showDot = true; return; } }
         if (!gunActive && tool !== 'holo_grab' && cbM.length) { const cH = raycaster.intersectObjects(cbM, false); if (cH.length) { aimDot.position.copy(cH[0].point); aimDot.material.color.set(cH[0].object.userData.boardApi.getActiveColor()); showDot = true; return; } }
-        if (!gunActive && tool !== 'holo_grab' && !showRet && !tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false && raycaster.ray.origin.y > headW.y - 0.45 && raycaster.ray.direction.y > -0.72) { const fH = raycaster.intersectObjects(env.floorMeshes, false); if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { reticle.position.set(p.x, 0.025, p.z); showRet = true; } } }
+        if (!gunActive && tool !== 'holo_grab' && !showRet && !tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false && raycaster.ray.direction.y > -0.58) { const fH = raycaster.intersectObjects(env.floorMeshes, false); if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { reticle.position.set(p.x, 0.025, p.z); showRet = true; } } }
       });
       reticle.visible = showRet; aimDot.visible = showDot;
+      // Bare-Hand Direct Chalkboard Writing ONLY (no accidental button/turn triggers!)
       hands.forEach(hand => {
-        const j = hand.joints; if (!j) return; const th = j['thumb-tip'], idx = j['index-finger-tip'], mid = j['middle-finger-tip'], rg = j['ring-finger-tip'];
+        if (!skeletonHands.isHandRaised(hand.userData.side, headW.y)) { if (hand.userData.fingerBoard) { hand.userData.fingerBoard.endStroke(); hand.userData.fingerBoard = null; } return; }
+        const idx = hand.joints?.['index-finger-tip'];
         if (idx && idx.visible && idx.position.lengthSq() > 0.0001) {
           idx.getWorldPosition(tipW); let tCb = null;
           if (!gunActive && tool !== 'holo_grab') { for (const cb of getAllChalkboards()) { localPt.copy(tipW); cb.mesh.worldToLocal(localPt); if (Math.abs(localPt.z) < 0.055 && Math.abs(localPt.x) <= cb.width / 2 && Math.abs(localPt.y) <= cb.height / 2) { const uv = { x: localPt.x / cb.width + 0.5, y: localPt.y / cb.height + 0.5 }; if (hand.userData.fingerBoard !== cb) { cb.beginStroke(uv); hand.userData.fingerBoard = cb; } else cb.moveStroke(uv); tCb = cb; break; } } }
           if (!tCb && hand.userData.fingerBoard) { hand.userData.fingerBoard.endStroke(); hand.userData.fingerBoard = null; }
-          if (!tCb && !gunActive && tool !== 'holo_grab' && now - lastPoke > 500) { for (const b of getAllButtons()) { b.getWorldPosition(btnW); if (tipW.distanceTo(btnW) < 0.095) { lastPoke = now; b.userData.onActivate(); break; } } }
         }
-        if (!tabletSys.ui.passthrough && th && mid && th.visible && mid.visible && th.position.lengthSq() > 0.0001) { const mp = th.position.distanceTo(mid.position) < 0.022; if (mp && !hand.userData.midPinch) { playerRig.rotation.y += hand.userData.side === 'left' ? Math.PI / 6 : -Math.PI / 6; playTone(440, 0.05); } hand.userData.midPinch = mp; }
-        hand.userData.ringPinch = false;
       });
     }
     renderer.render(scene, camera);
