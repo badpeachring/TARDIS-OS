@@ -597,7 +597,7 @@ renderer.setAnimationLoop((now, frame) => {
           if (src.handedness === 'left') {
             const xP = !!(gp.buttons?.[4]?.pressed); if (xP && !xBtnLatched) handleAction('toggle_tablet'); xBtnLatched = xP;
             const yP = !!(gp.buttons?.[5]?.pressed); if (yP && !yBtnLatched) handleAction('undo_edit'); yBtnLatched = yP;
-            if (!tabletSys.ui.passthrough && (Math.abs(ax) > 0.18 || Math.abs(ay) > 0.18)) { camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 0.0001) fwd.normalize(); right.crossVectors(fwd, up).normalize(); const spd = 2.85 * dt, nx = playerRig.position.x + (fwd.x * -ay + right.x * ax) * spd, nz = playerRig.position.z + (fwd.z * -ay + right.z * ax) * spd; if (isWalkable(nx, nz)) { playerRig.position.x = nx; playerRig.position.z = nz; } }
+            if (!tabletSys.ui.passthrough && (Math.abs(ax) > 0.18 || Math.abs(ay) > 0.18)) { camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 0.0001) fwd.normalize(); right.crossVectors(fwd, up).normalize(); const spd = (env.isFreeRoamSpace ? 6.4 : 2.85) * dt, nx = playerRig.position.x + (fwd.x * -ay + right.x * ax) * spd, nz = playerRig.position.z + (fwd.z * -ay + right.z * ax) * spd; if (isWalkable(nx, nz)) { playerRig.position.x = nx; playerRig.position.z = nz; if (env.isFreeRoamSpace) { raycaster.ray.origin.set(nx, playerRig.position.y + 1.8, nz); raycaster.ray.direction.set(0, -1, 0); const dn = raycaster.intersectObjects(env.floorMeshes, false); if (dn.length && dn[0].distance < 3.5) playerRig.position.y = dn[0].point.y + G.getState().settings.seatedBoost; } } }
           }
           if (src.handedness === 'right') {
             const bP = !!(gp.buttons?.[5]?.pressed); if (bP && !bBtnLatched) handleAction('next_dest'); bBtnLatched = bP;
