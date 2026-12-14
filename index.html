@@ -3,8 +3,8 @@
 <head>
   <meta charset='UTF-8'>
   <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
-  <title>TARDIS OS v5.7</title>
-  <link rel='manifest' href='manifest.json?v=57'>
+  <title>TARDIS OS v5.9 • Scan Vault & Atlas</title>
+  <link rel='manifest' href='manifest.json?v=59'>
   <script src='https://cdn.tailwindcss.com'></script>
   <script type='importmap'>
   {
@@ -20,17 +20,18 @@
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
     <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-4 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/50 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v5.8</div>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-cyan-950/90 border border-cyan-400/60 text-[10px] font-black tracking-widest text-cyan-200 uppercase'>TARDIS OS v5.9</div>
         <h1 class='text-2xl font-black text-white mt-1.5'>Capaldi Sanctuary</h1>
-        <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Capaldi Console Room</div>
+        <div id='roomLabel' class='text-xs font-mono text-amber-300 mt-0.5'>Capaldi Console Room</div>
       </div>
       <div class='space-y-2.5'>
         <button id='vrBtn' type='button' class='w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg'>Enter VR (TARDIS)</button>
-        <button id='mrBtn' type='button' class='w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-sm shadow-lg'>Enter AR (Passthrough)</button>
+        <button id='mrBtn' type='button' class='w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-sm shadow-lg'>Enter AR (Passthrough)</button>
         <button id='phoneTestBtn' type='button' class='w-full py-3 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-black text-sm'>Test on Phone (2D Mode)</button>
       </div>
-      <div class='pt-2 border-t border-slate-800'>
-        <button id='studioDrawerBtn' type='button' class='w-full py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold'>Studio: 5TB Drive Vault, Assets & Webhooks</button>
+      <div class='grid grid-cols-2 gap-2 pt-2 border-t border-slate-800'>
+        <button id='atlasOpenBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/55 text-cyan-100 text-xs font-black'>Scans & Travel</button>
+        <button id='studioDrawerBtn' type='button' class='py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold'>Cloud & Tools</button>
       </div>
     </div>
   </div>
@@ -38,40 +39,61 @@
   <div id='phoneBar' class='hidden fixed inset-x-0 bottom-0 z-20 p-2.5 bg-black/85 border-t border-amber-400/35 backdrop-blur-md'>
     <div class='max-w-lg mx-auto space-y-1.5'>
       <div class='flex items-center justify-between text-[11px] px-1'>
-        <span id='phoneStatus' class='font-mono text-cyan-300 truncate'>2D Phone Mode • Drag to look, Tap to use</span>
+        <span id='phoneStatus' class='font-mono text-cyan-300 truncate'>2D Phone Mode • Drag to look</span>
         <span id='phoneToolPill' class='px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-black text-[10px] shrink-0'>POINTER</span>
       </div>
       <div class='grid grid-cols-4 gap-1.5'>
-        <button id='phoneMenuBtn' type='button' class='py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs'>Master Screen</button>
+        <button id='phoneMenuBtn' type='button' class='py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs'>Master UI</button>
+        <button id='phoneAtlasBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-100 font-black text-xs'>Scans/Map</button>
         <button id='phoneUndoBtn' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-xs'>Undo</button>
-        <button id='phoneStudioBtn' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-cyan-400/40 text-cyan-200 font-bold text-xs'>Studio</button>
-        <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-xs'>Menu</button>
+        <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-xs'>Home</button>
       </div>
+    </div>
+  </div>
+
+  <div id='atlasModal' class='hidden fixed inset-3 z-50 rounded-2xl bg-[#090d16]/95 border border-cyan-400/55 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-2xl mx-auto my-auto max-h-[88vh]'>
+    <div class='p-3 border-b border-slate-800 flex items-center justify-between bg-black/50'>
+      <span class='text-xs font-black uppercase tracking-wider text-cyan-300'>Scan Vault & Travel Atlas</span>
+      <button id='atlasCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/80 text-white text-xs font-bold'>Close</button>
+    </div>
+    <div class='p-2.5 border-b border-slate-800 grid grid-cols-2 gap-2 bg-black/30'>
+      <button id='atlasTabScans' type='button' class='py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs'>Scan Vault (3D Files)</button>
+      <button id='atlasTabTravel' type='button' class='py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 font-bold text-xs'>Travel Locations</button>
+    </div>
+    <div id='atlasScansPane' class='p-3 overflow-y-auto space-y-3 text-xs flex-1'>
+      <div class='grid grid-cols-3 gap-2'>
+        <label class='py-2.5 px-2 rounded-xl bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 font-black text-center cursor-pointer'>+ Room Scan<input id='scanRoomIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+        <label class='py-2.5 px-2 rounded-xl bg-cyan-500/20 border border-cyan-400/55 text-cyan-200 font-black text-center cursor-pointer'>+ Object Scan<input id='scanObjIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+        <label class='py-2.5 px-2 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/55 text-fuchsia-200 font-black text-center cursor-pointer'>+ Other .glb<input id='scanOtherIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+      </div>
+      <div class='flex gap-1.5'>
+        <button data-scat='all' type='button' class='scat-btn px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-black text-[11px]'>All</button>
+        <button data-scat='room' type='button' class='scat-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px]'>Rooms</button>
+        <button data-scat='object' type='button' class='scat-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px]'>Objects</button>
+        <button data-scat='other' type='button' class='scat-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px]'>Other</button>
+      </div>
+      <div id='atlasScanStatus' class='font-mono text-[11px] text-amber-300'></div>
+      <div id='atlasScanList' class='space-y-2'></div>
+    </div>
+    <div id='atlasTravelPane' class='hidden p-3 overflow-y-auto space-y-2 text-xs flex-1'>
+      <div class='text-[11px] text-slate-400 pb-1'>Clean list of your TARDIS rooms and uploaded 3D worlds. Tap Warp to jump straight there, or X to remove any extra room.</div>
+      <div id='atlasTravelList' class='space-y-2'></div>
     </div>
   </div>
 
   <div id='studioDrawer' class='hidden fixed inset-3 z-40 rounded-2xl bg-[#090d16]/95 border border-cyan-400/50 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-lg mx-auto my-auto max-h-[86vh]'>
     <div class='p-3 border-b border-slate-800 flex items-center justify-between bg-black/50'>
-      <span class='text-xs font-black uppercase tracking-wider text-cyan-300'>TARDIS Studio Manager</span>
+      <span class='text-xs font-black uppercase tracking-wider text-cyan-300'>Cloud & Tools</span>
       <button id='studioCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/80 text-white text-xs font-bold'>Close</button>
     </div>
     <div class='p-3.5 overflow-y-auto space-y-3 text-xs'>
-      <div class='text-[10px] font-black uppercase tracking-wider text-amber-300'>Add 3D Models (.glb)</div>
-      <div class='grid grid-cols-3 gap-2'>
-        <label class='py-2.5 px-2 rounded-xl bg-lime-500/20 border border-lime-400/50 text-lime-200 font-bold text-center cursor-pointer'>+ World .glb<input id='worldFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
-        <label class='py-2.5 px-2 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-bold text-center cursor-pointer'>+ Holo .glb<input id='holoFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
-        <label class='py-2.5 px-2 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-200 font-bold text-center cursor-pointer'>+ Loft .glb<input id='loftFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
-      </div>
-      <div class='text-[10px] font-black uppercase tracking-wider text-emerald-300 pt-1'>Tools & Hubs</div>
       <div class='grid grid-cols-2 gap-2'>
-        <button id='cloudVaultBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-sky-500/30 to-emerald-500/30 border border-cyan-400/60 text-cyan-100 font-black'>Cloud Vault (Firebase + 5TB Google Drive)</button>
+        <button id='cloudVaultBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-sky-500/30 to-emerald-500/30 border border-cyan-400/60 text-cyan-100 font-black'>Cloud Vault (Firebase + 5TB Drive)</button>
+        <button id='studioAtlasBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-black'>Open Scan Vault & Travel Atlas</button>
         <button id='webhookModalBtn' type='button' class='py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-black'>Webhooks Manager</button>
         <button id='officeDockBtn' type='button' class='py-2.5 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-200 font-black'>My Apps & Web</button>
-        <button id='webToolsBtn2d' type='button' class='py-2.5 rounded-xl bg-pink-500/20 border border-pink-400/50 text-pink-200 font-bold'>Open Web Tools Loft</button>
+        <button id='webToolsBtn2d' type='button' class='py-2.5 rounded-xl bg-pink-500/20 border border-pink-400/50 text-pink-200 font-bold'>Web Tools Loft</button>
         <button id='exportBtn2d' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-bold'>Export Backup JSON</button>
-      </div>
-      <div class='p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-[11px] text-slate-300 leading-relaxed'>
-        <b class='text-cyan-300'>Phone Sync Note:</b> .glb files added here save locally to this device. Ready for cloud sync? Ask Gemini to connect Supabase or Cloudflare R2 so .glb uploads from your phone appear automatically on Quest 3.
       </div>
     </div>
   </div>
@@ -91,14 +113,10 @@
         <button id='cloudPushBtn' type='button' class='py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-400/55 text-emerald-200 font-black'>Push to Cloud</button>
         <button id='cloudPullBtn' type='button' class='py-2.5 rounded-xl bg-amber-500/25 border border-amber-400/55 text-amber-200 font-black'>Pull from Cloud</button>
       </div>
-      <div class='pt-2 border-t border-slate-800 space-y-1.5'>
-        <div class='text-[10px] font-black uppercase tracking-wider text-cyan-300'>Firebase Web Config JSON (Saved Locally Only)</div>
-        <textarea id='fbCfgIn' rows='4' placeholder='Paste Firebase config JSON here...' class='w-full bg-black/75 border border-slate-700 rounded-xl p-2 text-[11px] text-emerald-200 font-mono outline-none'></textarea>
-        <button id='fbCfgSaveBtn' type='button' class='w-full py-2 rounded-xl bg-cyan-400 text-slate-950 font-black'>Save Firebase Config</button>
-      </div>
       <div id='cloudLogOut' class='font-mono text-[11px] text-cyan-300'></div>
     </div>
   </div>
+
   <div id='webhookModal' class='hidden fixed inset-3 z-50 rounded-2xl bg-[#090d16]/95 border border-emerald-400/50 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-2xl mx-auto my-auto max-h-[88vh]'>
     <div class='p-3 border-b border-slate-800 flex items-center justify-between bg-black/50'>
       <span class='text-xs font-black uppercase tracking-wider text-emerald-300'>3D Webhook Panel Manager</span>
@@ -144,8 +162,8 @@
       </div>
     </div>
   </div>
-  <script src='./world-graph.js?v=58'></script>
-  <script type='module' src='./tardis-app.js?v=58'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=58').catch(()=>{});</script>
+  <script src='./world-graph.js?v=59'></script>
+  <script type='module' src='./tardis-app.js?v=59'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=59').catch(()=>{});</script>
 </body>
 </html>
