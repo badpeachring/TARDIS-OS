@@ -3,8 +3,8 @@
 <head>
   <meta charset='UTF-8'>
   <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
-  <title>TARDIS OS v7.2 • Eden Builder</title>
-  <link rel='manifest' href='manifest.json?v=72'>
+  <title>TARDIS OS v7.3 • Databank & 3D Inspector</title>
+  <link rel='manifest' href='manifest.json?v=73'>
   <script src='https://cdn.tailwindcss.com'></script>
   <script type='importmap'>
   {
@@ -20,7 +20,7 @@
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
     <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-4 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.2</div>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.3</div>
         <h1 class='text-2xl font-black text-white mt-1.5'>Asteroid Citadel</h1>
         <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Asteroid Citadel • 0.0G</div>
       </div>
@@ -30,6 +30,7 @@
         <button id='phoneTestBtn' type='button' class='w-full py-3 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-black text-sm'>Test on Phone (2D Mode)</button>
       </div>
       <div class='grid grid-cols-2 gap-2 pt-2 border-t border-slate-800'>
+        <button id='dbOpenBtnLaunch' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500/25 to-amber-500/25 border border-emerald-400/55 text-emerald-100 text-xs font-black'>Databank ($) & 3D Inspector</button>
         <button id='atlasOpenBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/55 text-cyan-100 text-xs font-black'>Scans & Travel</button>
         <button id='studioDrawerBtn' type='button' class='py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold'>Cloud & Tools</button>
       </div>
@@ -48,6 +49,57 @@
         <button id='phoneAtlasBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-100 font-black text-[11px]'>Scans</button>
         <button id='phoneUndoBtn' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-[11px]'>Undo</button>
         <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-[11px]'>Home</button>
+      </div>
+    </div>
+  </div>
+
+  <div id='databankModal' class='hidden fixed inset-2 z-50 rounded-2xl bg-[#070b14]/97 border border-emerald-400/55 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-3xl mx-auto my-auto max-h-[94vh]'>
+    <div class='p-2.5 border-b border-slate-800 flex items-center justify-between bg-black/60'>
+      <span class='text-xs font-black uppercase tracking-wider text-emerald-300'>Asset Databank ($) & 3D Inspector</span>
+      <div class='flex gap-1.5'>
+        <button id='dbCopyAiBtn' type='button' class='px-2 py-1 rounded-lg bg-cyan-500/25 border border-cyan-400/55 text-cyan-200 text-[10px] font-black'>Copy for AI</button>
+        <button id='dbExportCsvBtn' type='button' class='px-2 py-1 rounded-lg bg-amber-500/25 border border-amber-400/55 text-amber-200 text-[10px] font-black'>CSV</button>
+        <button id='dbCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/85 text-white text-xs font-bold'>Close</button>
+      </div>
+    </div>
+    <div id='dbValuationStrip' class='p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5 border-b border-slate-800 bg-black/40'></div>
+    <div id='dbTabsBar' class='p-2 flex gap-1.5 overflow-x-auto border-b border-slate-800 bg-black/30'></div>
+    <div id='dbStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Ready — Auto-sort & Valuation Online</div>
+    <input id='dbAttachGlbIn' type='file' accept='.glb,.gltf' class='hidden'>
+
+    <div id='dbListPane' class='flex-1 overflow-y-auto p-2.5 space-y-2.5 text-xs'>
+      <div class='flex gap-1.5'>
+        <input id='dbQuickInput' type='text' placeholder='Smart Add: 4x 30A fuse 12V from Dryer $3.50 @ Shop > Bin 2' class='flex-1 bg-black/80 border border-emerald-500/45 rounded-xl px-2.5 py-2 text-xs text-white outline-none'>
+        <button id='dbQuickAddBtn' type='button' class='px-3 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs shrink-0'>+ Add</button>
+      </div>
+      <div class='flex gap-1.5'>
+        <input id='dbSearchInput' type='search' placeholder='Search name, specs, appliance source, or bin...' class='flex-1 bg-black/70 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none'>
+        <button id='dbSyncCloudBtn' type='button' class='px-2.5 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/50 text-sky-200 font-bold text-[10px] shrink-0'>Push Cloud</button>
+        <button id='dbPullCloudBtn' type='button' class='px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/45 text-amber-200 font-bold text-[10px] shrink-0'>Pull</button>
+      </div>
+      <div id='dbSalvageSources' class='hidden p-2 rounded-xl bg-cyan-950/35 border border-cyan-500/35'></div>
+      <div id='dbItemsList' class='space-y-2'></div>
+    </div>
+
+    <div id='dbInspectorPane' class='hidden flex-1 overflow-y-auto p-2.5 space-y-2.5 text-xs'>
+      <div class='flex flex-wrap gap-1.5 items-center'>
+        <label class='px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer'>Load .GLB to Inspect<input id='inspLoadFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+        <button id='inspOpt1024Btn' type='button' class='px-2.5 py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/55 text-emerald-200 font-black text-[11px]'>Optimize 1024px</button>
+        <button id='inspOpt512Btn' type='button' class='px-2.5 py-2 rounded-xl bg-amber-500/25 border border-amber-400/55 text-amber-200 font-black text-[11px]'>Lite 512px</button>
+        <button id='inspSaveToDbBtn' type='button' class='px-2.5 py-2 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/55 text-fuchsia-200 font-black text-[11px]'>Save to Databank</button>
+      </div>
+      <div class='relative w-full h-56 sm:h-64 rounded-xl overflow-hidden border border-slate-700 bg-slate-950'>
+        <canvas id='glbInspectorCanvas' class='w-full h-full'></canvas>
+        <div class='absolute top-2 right-2 flex gap-1'>
+          <button id='inspWireBtn' type='button' class='px-2 py-1 rounded-lg bg-black/75 border border-slate-600 text-[10px] font-bold text-slate-200'>Wire</button>
+          <button id='inspBoxBtn' type='button' class='px-2 py-1 rounded-lg bg-black/75 border border-slate-600 text-[10px] font-bold text-slate-200'>Box</button>
+          <button id='inspSpinBtn' type='button' class='px-2 py-1 rounded-lg bg-black/75 border border-slate-600 text-[10px] font-bold text-slate-200'>Spin</button>
+        </div>
+      </div>
+      <div id='inspMetricsBox'></div>
+      <div>
+        <div class='text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1'>Sub-Mesh Hierarchy (Tap to Toggle Visibility)</div>
+        <div id='inspPartsList' class='space-y-1 max-h-40 overflow-y-auto'></div>
       </div>
     </div>
   </div>
@@ -89,6 +141,7 @@
     </div>
     <div class='p-3.5 overflow-y-auto space-y-3 text-xs'>
       <div class='grid grid-cols-2 gap-2'>
+        <button id='dbOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-400/55 text-emerald-100 font-black'>Open Asset Databank ($) & 3D Inspector</button>
         <button id='cloudVaultBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-sky-500/30 to-emerald-500/30 border border-cyan-400/60 text-cyan-100 font-black'>Cloud Vault (Firebase + 5TB Drive)</button>
         <button id='studioAtlasBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-black'>Open Scan Vault & Travel Atlas</button>
         <button id='webhookModalBtn' type='button' class='py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-black'>Webhooks Manager</button>
@@ -163,8 +216,8 @@
       </div>
     </div>
   </div>
-  <script src='./world-graph.js?v=72'></script>
-  <script type='module' src='./tardis-app.js?v=72'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=72').catch(()=>{});</script>
+  <script src='./world-graph.js?v=73'></script>
+  <script type='module' src='./tardis-app.js?v=73'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=73').catch(()=>{});</script>
 </body>
 </html>
