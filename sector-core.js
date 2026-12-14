@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makePanelTex } from './textures.js?v=31';
+import { buildAlienOasis } from './ast-oasis.js?v=65';
 
 export const SECTOR_ASTEROIDS = [
   { id: 'ast_oasis',  name: 'ALIEN OASIS',      sub: 'BIOLUMINESCENT JUNGLE', pos: [-240,  45, -190], col: '#34d399', hex: 0x34d399, built: false },
