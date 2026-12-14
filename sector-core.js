@@ -133,6 +133,7 @@ export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeab
       if (anim.belt) anim.belt.rotation.y += dt * 0.002;
       oasis.update(now, dt);
       wreck.update(now, dt);
+      frozen.update(now, dt);
     }
   };
 }
