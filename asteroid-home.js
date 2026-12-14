@@ -424,7 +424,7 @@ export function buildAsteroidHome({ scene, roomGroup, graph, tex, buildPoliceBox
     kiosk.add(b); interactables.push(b); pokeables.push(b);
   });
 
-  const sector = buildSectorShell({ roomGroup, floorMeshes, interactables, pokeables, rockMat, onAction });
+  const sector = buildSectorShell({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound });
   return {
     interactables, pokeables, floorMeshes, chalkboards,
     isFreeRoamSpace: true,
