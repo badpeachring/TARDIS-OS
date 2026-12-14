@@ -157,16 +157,10 @@ function buildSculptedAsteroid(radius, detail, flatTopRadius, keelDepth, rockMat
 }
 
 export function buildAsteroidHome({ scene, roomGroup, graph, tex, buildPoliceBox, lockAlpha, sealRoomBackdrop, onAction, onSound }) {
-  sealRoomBackdrop(scene, roomGroup, 0x040610, 0.0014, 470);
+  sealRoomBackdrop(scene, roomGroup, 0x03030a, 0.00042, 1180);
   const interactables = [], pokeables = [], floorMeshes = [], chalkboards = [];
   const anim = { halos: [], shards: null, beacons: [], fallTex: null, cliffTex: null, poolTex: null, mist: null };
-
-  // Dark Celestial Eclipse Sky Dome
-  const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(435, 32, 20),
-    new THREE.MeshBasicMaterial({ map: getEclipseSkyTex(), side: THREE.BackSide, fog: false })
-  );
-  roomGroup.add(skyDome);
+  const galaxy = buildGalaxyBackdrop(roomGroup);
 
   // Dark God-Like Fortress Lighting (dramatic gold key + cool starlight rim + luminous pool bounce)
   roomGroup.add(new THREE.HemisphereLight(0x94b8e8, 0x101322, 1.2));
