@@ -456,7 +456,7 @@ export function createZeroGSystem({ scene, playerRig, camera, onSound, onStatus 
     powers, velocity, panelGroup, panelScreen,
     summonPowersPanel, hidePowersPanel, togglePowersPanel,
     isPanelOpen: () => panelGroup.visible,
-    fullStop, togglePower, throwGravOrb, clearGravOrb,
+    fullStop, disableAllPowers, togglePower, throwGravOrb, clearGravOrb,
     onSelectStart, onSelectEnd, update, hideAllVisuals
   };
 }
