@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { makePanelTex } from './textures.js?v=31';
-import { buildAlienOasis } from './ast-oasis.js?v=70';
-import { buildCrashedStarliner } from './ast-wreck.js?v=70';
-import { buildFrozenNightmare } from './ast-frozen.js?v=70';
-import { buildHorrorCatacomb } from './ast-horror.js?v=70';
-import { buildBlueSkyLab } from './ast-lab.js?v=70';
-import { buildVelvetSanctum } from './ast-velvet.js?v=70';
+import { buildAlienOasis } from './ast-oasis.js?v=71';
+import { buildCrashedStarliner } from './ast-wreck.js?v=71';
+import { buildFrozenNightmare } from './ast-frozen.js?v=71';
+import { buildHorrorCatacomb } from './ast-horror.js?v=71';
+import { buildBlueSkyLab } from './ast-lab.js?v=71';
+import { buildVelvetSanctum } from './ast-velvet.js?v=71';
 
 export const SECTOR_ASTEROIDS = [
   { id: 'ast_oasis',  name: 'ALIEN OASIS',      sub: 'BIOLUMINESCENT JUNGLE', pos: [-240,  45, -190], col: '#34d399', hex: 0x34d399, built: true },
@@ -43,7 +43,6 @@ export function buildSculptedCrag(radius, detail, rockMat, seed = 1) {
   return new THREE.Mesh(geo, rockMat);
 }
 
-// Helper for every asteroid module to place a Hidden Secret Door -> Sealed Pocket Room
 export function createSecretDoorPair({ roomGroup, interactables, pokeables, doorPos, doorRotY = 0, pocketPos, secretId, doorHint = 'HIDDEN HATCH', roomTitle = 'SECRET ROOM', accent = '#fde047', onAction }) {
   const doorGrp = new THREE.Group(); doorGrp.position.copy(doorPos); doorGrp.rotation.y = doorRotY;
   const frame = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.55, 0.24), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.8 }));
@@ -53,7 +52,6 @@ export function createSecretDoorPair({ roomGroup, interactables, pokeables, door
   face.userData = { isButton: true, onActivate: () => onAction('enter_secret', { id: secretId, title: roomTitle, x: pocketPos.x, y: pocketPos.y, z: pocketPos.z + 2.2 }) };
   doorGrp.add(face); roomGroup.add(doorGrp); interactables.push(face); pokeables.push(face);
 
-  // Return Door placed inside the sealed pocket room pointing right back to the exact cave door
   const retGrp = new THREE.Group(); retGrp.position.set(pocketPos.x, pocketPos.y, pocketPos.z + 4.4); retGrp.rotation.y = Math.PI;
   retGrp.add(new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.55, 0.24), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.8 })).translateY(1.28));
   const retFace = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 2.25), new THREE.MeshBasicMaterial({ map: makePanelTex('EXIT SECRET', 'RETURN TO CAVE', '#38bdf8', '#070b14'), side: THREE.DoubleSide }));
@@ -63,7 +61,6 @@ export function createSecretDoorPair({ roomGroup, interactables, pokeables, door
   return { doorGrp, retGrp };
 }
 
-// Helper for placing a glowing Shrink Ray Button inside any asteroid room
 export function createShrinkButton({ parent, interactables, pokeables, pos, rotY = 0, label = 'SHRINK RAY', onAction }) {
   const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = rotY;
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.15, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.8 })).translateY(0.58));
@@ -75,13 +72,37 @@ export function createShrinkButton({ parent, interactables, pokeables, pos, rotY
 }
 
 export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound }) {
-  const anim = { rings: [], belt: null };
-  const oasis = buildAlienOasis({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound });
-  const wreck = buildCrashedStarliner({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound });
-  const frozen = buildFrozenNightmare({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound });
-  const horror = buildHorrorCatacomb({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound });
+  const anim = { belt: null };
+  const tmpV = new THREE.Vector3(), fallbackPos = new THREE.Vector3(0, 0, 20);
+  const astEntries = [];
 
-  // 110 Drifting Grapple-Friendly Asteroid Belt Boulders across the 600m sector
+  // Mount each asteroid + capture its local lights for automatic Quest 3 proximity culling
+  function mountAsteroid(posArr, buildFn) {
+    const before = roomGroup.children.length;
+    const mod = buildFn({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound });
+    const mainLights = [], pocketLights = [];
+    for (let i = before; i < roomGroup.children.length; i++) {
+      const root = roomGroup.children[i];
+      root.updateMatrixWorld(true);
+      root.traverse(o => {
+        if (o.isPointLight) {
+          o.getWorldPosition(tmpV);
+          if (tmpV.y <= -200) pocketLights.push(o); else mainLights.push(o);
+          o.visible = false;
+        }
+      });
+    }
+    astEntries.push({ pos: new THREE.Vector3(posArr[0], posArr[1], posArr[2]), mainLights, pocketLights, mod });
+  }
+
+  mountAsteroid([-240,  45, -190], buildAlienOasis);
+  mountAsteroid([ 260,  70, -160], buildCrashedStarliner);
+  mountAsteroid([-280, -35,  170], buildFrozenNightmare);
+  mountAsteroid([ 250, -55,  210], buildHorrorCatacomb);
+  mountAsteroid([  30, -90, -340], buildBlueSkyLab);
+  mountAsteroid([  20, 125,  290], buildVelvetSanctum);
+
+  // 110 Drifting Asteroid Belt Boulders across the 640m sector
   const bGeo = new THREE.DodecahedronGeometry(1, 0);
   const belt = new THREE.InstancedMesh(bGeo, rockMat, 110);
   const d = new THREE.Object3D();
@@ -95,25 +116,7 @@ export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeab
   }
   roomGroup.add(belt); anim.belt = belt;
 
-  // Place Giant Sculpted Landmark Asteroids + Docking Rings for all unbuilt slots
-  SECTOR_ASTEROIDS.forEach((ast, idx) => {
-    if (ast.built) return;
-    const g = new THREE.Group(); g.position.set(ast.pos[0], ast.pos[1], ast.pos[2]);
-    const crag = buildSculptedCrag(34, 2, rockMat, idx + 2); g.add(crag);
-    // Flat docking shelf on top so you can land & scout right now
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(11, 13, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.65 }));
-    pad.position.y = 26; g.add(pad); floorMeshes.push(pad);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(13.5, 0.38, 8, 32), new THREE.MeshBasicMaterial({ color: ast.hex }));
-    ring.rotation.x = Math.PI / 2; ring.position.y = 27.5; g.add(ring); anim.rings.push(ring);
-    // Skyward Beacon Pillar so every asteroid is clearly visible from the Citadel
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.2, 140, 10, 1, true), new THREE.MeshBasicMaterial({ color: ast.hex, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
-    beam.position.y = 95; g.add(beam);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(24, 6.2), new THREE.MeshBasicMaterial({ map: makePanelTex(ast.name, ast.sub + ' • COMING SOON', ast.col, '#070b14'), side: THREE.DoubleSide }));
-    sign.position.set(0, 35, 0); sign.lookAt(0, 35, 0); g.add(sign);
-    roomGroup.add(g);
-  });
-
-  // === SECTOR ARCHIPELAGO NAV BOARD ON ARRIVAL PLAZA (OPPOSITE LIFT KIOSK) ===
+  // Galaxy Sector Nav Board on Arrival Plaza
   const nav = new THREE.Group(); nav.position.set(-6.4, 0, 15.8); nav.rotation.y = 0.52; roomGroup.add(nav);
   nav.add(new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.9, 0.2), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.8 })).translateY(1.45));
   const foundCnt = getFoundSecrets().length;
@@ -121,26 +124,32 @@ export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeab
   SECTOR_ASTEROIDS.forEach((ast, i) => {
     const col = i % 2, row = Math.floor(i / 2);
     const dist = Math.round(Math.hypot(ast.pos[0], ast.pos[1], ast.pos[2]));
-    const b = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.46, 0.08), new THREE.MeshBasicMaterial({ map: makePanelTex(ast.name.slice(0, 14), dist + 'm • ' + (ast.built ? 'OPEN' : 'BEACON'), ast.col, '#0a101d') }));
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.46, 0.08), new THREE.MeshBasicMaterial({ map: makePanelTex(ast.name.slice(0, 14), dist + 'm • OPEN', ast.col, '#0a101d') }));
     b.position.set(-0.78 + col * 1.56, 2.04 - row * 0.54, 0.14);
     b.userData = { isButton: true, onActivate: () => onAction('teleport_point', { x: ast.pos[0], y: ast.pos[1] + 28, z: ast.pos[2] + 6, label: ast.name, resetScale: true }) };
     nav.add(b); interactables.push(b); pokeables.push(b);
   });
-  // Built-in Shrink Test Button on Plaza Nav Board so you can test 14% scale immediately
   const shr = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.40, 0.08), new THREE.MeshBasicMaterial({ map: makePanelTex('TEST SHRINK RAY (14%)', 'TAP TO SHRINK / GROW', '#fde047', '#1a1105') }));
   shr.position.set(0, 0.42, 0.14); shr.userData = { isButton: true, onActivate: () => onAction('toggle_shrink') };
   nav.add(shr); interactables.push(shr); pokeables.push(shr);
 
+  let lastCullAt = 0;
   return {
-    update: (now, dt) => {
-      anim.rings.forEach((r, i) => { r.rotation.z += dt * (i % 2 === 0 ? 0.35 : -0.35); });
+    update: (now, dt, headPos) => {
       if (anim.belt) anim.belt.rotation.y += dt * 0.002;
-      oasis.update(now, dt);
-      wreck.update(now, dt);
-      frozen.update(now, dt);
-      horror.update(now, dt);
-      lab.update(now, dt);
-      velvet.update(now, dt);
+      const p = headPos || fallbackPos;
+      const doCull = (now - lastCullAt > 180);
+      if (doCull) lastCullAt = now;
+      for (let i = 0; i < astEntries.length; i++) {
+        const e = astEntries[i];
+        const inPocket = p.y < -200 && Math.hypot(p.x - e.pos.x, p.z - e.pos.z) < 95;
+        const nearMain = p.y >= -200 && p.distanceToSquared(e.pos) < 150 * 150;
+        if (doCull) {
+          for (let j = 0; j < e.mainLights.length; j++) e.mainLights[j].visible = nearMain;
+          for (let j = 0; j < e.pocketLights.length; j++) e.pocketLights[j].visible = inPocket;
+        }
+        if (nearMain || inPocket) e.mod.update(now, dt);
+      }
     }
   };
 }
