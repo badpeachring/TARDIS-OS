@@ -18,11 +18,12 @@
   ];
   function defaultState() {
     return {
-      version: 6,
-      currentSpaceId: 'console_room',
-      selectedDestId: 'web_tools',
+      version: 7,
+      currentSpaceId: 'asteroid_home',
+      selectedDestId: 'console_room',
       settings: { mood: 'capaldi', seatedBoost: 0.38, smoothTurn: false, ambientAudio: true, floorTeleport: true },
       spaces: [
+        { id: 'asteroid_home', name: 'Asteroid Citadel', type: 'asteroid_home', color: '#38bdf8' },
         { id: 'console_room', name: 'Capaldi Console Room', type: 'tardis', color: '#f59e0b' },
         { id: 'web_tools', name: 'Web Tools Loft', type: 'web_tools', color: '#f472b6' },
         { id: 'pine_park', name: 'Starlight Pine Park', type: 'park', color: '#34d399' },
