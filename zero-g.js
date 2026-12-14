@@ -411,11 +411,12 @@ export function createZeroGSystem({ scene, playerRig, camera, onSound, onStatus 
       }
     }
 
-    // Apply True 0.0G Velocity & Damping
-    if (velocity.length() > 32) velocity.setLength(32);
+    // Apply True 0.0G Velocity & Damping (scaled cleanly when shrunk!)
+    const maxSpd = 58 * playerRig.scale.x;
+    if (velocity.length() > maxSpd) velocity.setLength(maxSpd);
     playerRig.position.addScaledVector(velocity, dt);
-    velocity.multiplyScalar(pureDrift ? Math.pow(0.92, dt) : Math.pow(0.45, dt));
-    if (velocity.lengthSq() < 0.0004) velocity.set(0, 0, 0);
+    velocity.multiplyScalar(pureDrift ? Math.pow(0.93, dt) : Math.pow(0.45, dt));
+    if (velocity.lengthSq() < 0.0002) velocity.set(0, 0, 0);
 
     // #15 Magnetic Boots Floor Lock (or soft floor collision in 0G)
     if (env.floorMeshes?.length) {
