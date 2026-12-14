@@ -140,6 +140,7 @@ export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeab
       frozen.update(now, dt);
       horror.update(now, dt);
       lab.update(now, dt);
+      velvet.update(now, dt);
     }
   };
 }
