@@ -443,6 +443,12 @@ async function handleAction(action, payload) {
     else if (action === 'engage_flight') { if (tabletSys.ui.passthrough) setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playVworp(); warpTimer = 3.1; pendingWarpDest = st.selectedDestId; }
     else if (action === 'enter_dest') { if (tabletSys.ui.passthrough) setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playVworp(); loadSpace(st.selectedDestId, false); }
     else if (action === 'return_tardis') { setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playTone(520, 0.11, 'triangle'); loadSpace('console_room', false); }
+    else if (action === 'teleport_point' && payload) {
+      const by = (payload.y || 0) + (renderer.xr.isPresenting ? G.getState().settings.seatedBoost : 0);
+      playerRig.position.set(payload.x || 0, by, payload.z || 0);
+      if (!renderer.xr.isPresenting) { camera.position.set((payload.x || 0), (payload.y || 0) + 4.2, (payload.z || 0) + 11.5); controls2d.target.set(payload.x || 0, (payload.y || 0) + 1.8, payload.z || 0); }
+      playTone(740, 0.08); setStatus('Jumped -> ' + (payload.label || 'Platform'));
+    }
     else if (action === 'jump_loft') { setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); let lSp = G.getSpaces().find(s => s.dbKey === 'loft_glb'); if (!lSp) lSp = G.addImportedWorld('Scanned Loft', 'loft_glb', G.getLoftDriveId()); playVworp(); loadSpace(lSp.id, false); }
     else if (action === 'toggle_teleport') { const cur = st.settings.floorTeleport !== false; G.setSetting('floorTeleport', !cur); playTone(520, 0.06); tabletSys.redrawAll(); }
     else if (action === 'open_url' && payload) { playTone(720, 0.07); if (!renderer.xr.isPresenting) { renderOfficeDockLists(); openInOfficeDock(payload.name, payload.url, !!payload.embed); } else { pendingAppLaunch = payload; renderer.xr.getSession()?.end().catch(() => {}); } }
