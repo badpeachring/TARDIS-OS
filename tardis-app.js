@@ -10,8 +10,8 @@ import { createRoomScanner } from './room-scanner.js?v=50';
 import { createHoloLab } from './holo-lab.js?v=50';
 import { createSkeletonHands } from './skeleton-hands.js?v=67';
 import { createCloudVault } from './cloud-vault.js?v=59';
-import { createZeroGSystem } from './zero-g.js?v=64';
-import { recordSecretFound } from './sector-core.js?v=66';
+import { createZeroGSystem } from './zero-g.js?v=67';
+import { recordSecretFound } from './sector-core.js?v=67';
 
 const G = window.TardisGraph;
 const tex = createProceduralTextures();
