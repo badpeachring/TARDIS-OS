@@ -100,7 +100,7 @@ export function createZeroGSystem({ scene, playerRig, camera, onSound, onStatus 
       drawPowersPanel();
     });
     drawBtn(518, 590, 236, 86, 'ALL OFF', 'CLEAR POWERS', '#f43f5e', false, () => { Object.keys(powers).forEach(k => { powers[k] = false; }); fullStop(); onSound?.(280, 0.08); drawPowersPanel(); });
-    drawBtn(766, 590, 236, 86, 'RESET SPAWN', 'TARDIS PLAZA', '#fbbf24', false, () => { fullStop(); playerRig.position.set(0, 0.38, 21.5); onSound?.(680, 0.08); onStatus?.('Returned to TARDIS Plaza'); });
+    drawBtn(766, 590, 236, 86, 'RESET SPAWN', 'PLAZA + 1:1', '#fbbf24', false, () => { fullStop(); playerRig.scale.setScalar(1); playerRig.position.set(0, 0.38, 21.5); onSound?.(680, 0.08); onStatus?.('Returned to TARDIS Plaza'); });
 
     ctx.fillStyle = '#0f172a'; ctx.fillRect(0, ch - 66, cw, 66);
     ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'left';
