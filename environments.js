@@ -37,10 +37,39 @@ function sealRoomBackdrop(scene, roomGroup, hex, fogDensity, radius = 56) {
 }
 
 let tardisTemplatePromise = null;
+function readVaultTardisBuf() {
+  return new Promise(resolve => {
+    try {
+      const scans = window.TardisGraph?.getScans?.('all') || [];
+      const match = scans.find(s => String(s.name || '').toLowerCase().includes('tardis'));
+      if (!match?.dbKey) return resolve(null);
+      const req = indexedDB.open('tardis_loft_db', 1);
+      req.onsuccess = () => {
+        try {
+          const g = req.result.transaction('files', 'readonly').objectStore('files').get(match.dbKey);
+          g.onsuccess = () => resolve(g.result || null); g.onerror = () => resolve(null);
+        } catch { resolve(null); }
+      };
+      req.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
 function loadTardisTemplate() {
   if (!tardisTemplatePromise) {
-    tardisTemplatePromise = new Promise(resolve => {
-      new GLTFLoader().load('./tardis.glb?v=61', gltf => {
+    tardisTemplatePromise = new Promise(async resolve => {
+      const finish = (gltf) => {
+        const wrap = new THREE.Group(), model = gltf.scene;
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+        const sc = 3.35 / Math.max(0.01, size.y);
+        model.scale.multiplyScalar(sc); model.position.set(-center.x * sc, -box.min.y * sc, -center.z * sc);
+        model.traverse(o => { if (o.isMesh && o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap'].forEach(k => { if (m[k]) m[k].userData = { ...(m[k].userData || {}), shared: true }; }); }); } });
+        wrap.add(model); resolve(wrap);
+      };
+      const loader = new GLTFLoader();
+      const buf = await readVaultTardisBuf();
+      if (buf) { loader.parse(buf, '', finish, () => loader.load('./tardis.glb?v=63', finish, undefined, () => resolve(null))); return; }
+      loader.load('./tardis.glb?v=63', gltf => {
         const wrap = new THREE.Group();
         const model = gltf.scene;
         model.updateMatrixWorld(true);
