@@ -181,6 +181,15 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     bookSlots.forEach((bk, i) => { dummy.position.copy(bk.pos); dummy.rotation.set(0, bk.rotY, 0); dummy.scale.set(1.4, bk.scaleY, 1); dummy.updateMatrix(); booksInst.setMatrixAt(i, dummy.matrix); booksInst.setColorAt(i, colTmp.setHex(bk.color)); });
     roomGroup.add(booksInst);
 
+    const mountBuiltin = (bid, label, grp) => {
+      if (graph.isBuiltinHidden(space.id, bid)) return false;
+      const tr = graph.getBuiltinTransform(space.id, bid);
+      if (tr?.pos) grp.position.set(tr.pos[0], tr.pos[1], tr.pos[2]);
+      if (typeof tr?.rotY === 'number') grp.rotation.y = tr.rotY;
+      grp.userData.editItem = { kind: 'builtin', id: bid, label, root: grp };
+      roomGroup.add(grp);
+      return true;
+    };
     // Cozy Capaldi Armchair & Green Banker Lamp Nook
     const nook = new THREE.Group(); nook.position.set(-4.8, 0, -2.5); nook.rotation.y = 0.72;
     const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.02, 20), new THREE.MeshStandardMaterial({ color: 0x4c1d24, roughness: 0.92 })); rug.position.y = 0.01; nook.add(rug);
