@@ -24,12 +24,12 @@ function lockAlpha(mat) {
 }
 
 // Opaque 360-degree Seal Dome guarantees ZERO passthrough bleed at any wall corner or seam
-function sealRoomBackdrop(scene, roomGroup, hex, fogDensity) {
+function sealRoomBackdrop(scene, roomGroup, hex, fogDensity, radius = 56) {
   if (!scene.background) scene.background = new THREE.Color(hex);
   else scene.background.setHex(hex);
   scene.fog = new THREE.FogExp2(hex, fogDensity);
   const sealDome = new THREE.Mesh(
-    new THREE.SphereGeometry(56, 20, 14),
+    new THREE.SphereGeometry(radius, 22, 16),
     new THREE.MeshBasicMaterial({ color: hex, side: THREE.BackSide, fog: false })
   );
   roomGroup.add(sealDome);
