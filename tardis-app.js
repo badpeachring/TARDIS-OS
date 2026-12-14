@@ -2,16 +2,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProceduralTextures, makePanelTex } from './textures.js?v=31';
-import { buildSpaceEnvironment } from './environments.js?v=70';
+import { buildSpaceEnvironment } from './environments.js?v=71';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
-import { createTabletSystem } from './tablet-os.js?v=68';
+import { createTabletSystem } from './tablet-os.js?v=71';
 import { createPortalGunModel, createPortalMesh, playPortalSound } from './portal-gun.js?v=41';
 import { createRoomScanner } from './room-scanner.js?v=50';
 import { createHoloLab } from './holo-lab.js?v=50';
 import { createSkeletonHands } from './skeleton-hands.js?v=67';
 import { createCloudVault } from './cloud-vault.js?v=59';
-import { createZeroGSystem } from './zero-g.js?v=68';
-import { recordSecretFound } from './sector-core.js?v=69';
+import { createZeroGSystem } from './zero-g.js?v=71';
+import { recordSecretFound } from './sector-core.js?v=71';
 
 const G = window.TardisGraph;
 const tex = createProceduralTextures();
@@ -47,7 +47,7 @@ const portalGun = createPortalGunModel(); scene.add(portalGun.group);
 const tabletSys = createTabletSystem({ graph: G, onAction: handleAction, onSound: playTone }); scene.add(tabletSys.handTabletGroup, tabletSys.wallGroup);
 const roomScanner = createRoomScanner({ onStatus: setStatus }); playerRig.add(roomScanner.group);
 const holoLab = createHoloLab({ onStatus: setStatus, onSound: playTone }); scene.add(holoLab.group);
-const zeroG = createZeroGSystem({ scene, playerRig, camera, onSound: playTone, onStatus: setStatus, onToggleShrink: () => handleAction('toggle_shrink') });
+const zeroG = createZeroGSystem({ scene, playerRig, camera, onSound: playTone, onStatus: setStatus, onToggleShrink: () => handleAction('toggle_shrink'), getAudioCtx: () => audioCtx, ensureAudio });
 const skeletonHands = createSkeletonHands({ playerRig, onToggleScreen: () => handleAction('toggle_tablet'), onTogglePowers: () => handleAction('toggle_powers'), onEmergencyAbort: () => handleAction('emergency_abort') });
 const cloudVault = createCloudVault({
   onStatus: (m) => { setStatus(m); const el = document.getElementById('cloudLogOut'); if (el) el.textContent = m; const s2 = document.getElementById('atlasScanStatus'); if (s2) s2.textContent = m; },
@@ -78,7 +78,6 @@ function isWalkable(x, z) {
 }
 function syncPortalGunDisplay() { const t = tabletSys.ui.activeTool, show = t === 'portal_gun'; portalGun.group.visible = show && renderer.xr.isPresenting; if (show) portalGun.setMode(t, G.getSpace(G.getState().selectedDestId).name); }
 
-// === UNIVERSAL SELECT, MOVE, ROTATE & DELETE ===
 function clearSelection() { if (selectBox) { scene.remove(selectBox); selectBox.geometry?.dispose(); selectBox.material?.dispose(); selectBox = null; } selectedItem = null; tabletSys.ui.selectedLabel = 'None'; tabletSys.redrawAll(); }
 function setSelection(item) { clearSelection(); if (!item || !item.root) return; selectedItem = item; selectBox = new THREE.BoxHelper(item.root, 0x38bdf8); scene.add(selectBox); tabletSys.ui.selectedLabel = item.label || 'Object'; playTone(720, 0.05); setStatus('Selected: ' + tabletSys.ui.selectedLabel); }
 function findEditableFromHit(obj) { let cur = obj; while (cur) { if (cur.userData?.editItem) return cur.userData.editItem; if (cur.userData?.holoAsm) { const a = cur.userData.holoAsm; return { kind: 'holo', id: a.id, label: a.name, root: a.root, asm: a }; } cur = cur.parent; } return null; }
@@ -203,7 +202,7 @@ function setPhoneMode(on) {
   document.getElementById('launchScreen').classList.toggle('hidden', on);
   document.getElementById('phoneBar').classList.toggle('hidden', !on);
   if (!on) { tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); }
-  setStatus(on ? 'Phone Mode • Tap Master UI or Powers' : G.getSpace(G.getState().currentSpaceId).name);
+  setStatus(on ? 'Phone Mode • Tap Master or Powers' : G.getSpace(G.getState().currentSpaceId).name);
 }
 document.getElementById('phoneTestBtn').onclick = () => { ensureAudio(); setPhoneMode(true); };
 document.getElementById('phoneExitBtn').onclick = () => setPhoneMode(false);
@@ -287,7 +286,7 @@ function setPassthrough(on) {
   rebuildEditsForSpace(); rebuildPortalsForSpace(); tabletSys.redrawAll();
 }
 function loadSpace(id, keepPos = false) {
-  disposeGroup(roomGroup); disposeGroup(worldModelGroup); G.setCurrentSpace(id); zeroG.fullStop();
+  disposeGroup(roomGroup); disposeGroup(worldModelGroup); G.setCurrentSpace(id); zeroG.fullStop(); playerRig.scale.setScalar(1); phoneShrunk = false; controls2d.minDistance = 0.5;
   const sp = G.getSpace(id);
   env = buildSpaceEnvironment({ scene, roomGroup, space: sp, graph: G, tex, onAction: handleAction, onSound: playTone, onMountTableMap: mountTableMapDiorama });
   savedBgHex = scene.background ? scene.background.getHex() : 0x0b0806; savedFog = scene.fog;
@@ -316,7 +315,7 @@ async function handleAction(action, payload) {
       tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false);
       const { pos, dir } = getHeadPose(); zeroG.togglePowersPanel(pos, dir, renderer.xr.isPresenting ? playerRig.scale.x : (phoneShrunk ? 0.14 : 1)); skeletonHands.setPowersOpenVisual(zeroG.isPanelOpen());
     } else if (action === 'emergency_abort') {
-      zeroG.disableAllPowers(); playerRig.scale.setScalar(1);
+      zeroG.disableAllPowers(); playerRig.scale.setScalar(1); phoneShrunk = false;
       tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); skeletonHands.setPowersOpenVisual(false);
       setPassthrough(false); playTone(880, 0.08, 'triangle'); setTimeout(() => playTone(520, 0.14, 'triangle'), 90);
       loadSpace('console_room', false); setStatus('ABORT: All Powers OFF -> Capaldi Room');
@@ -449,23 +448,22 @@ function onRaySelectStart(ctrl) {
     const now = performance.now(), isHand = !!(ctrl.userData.inputSource && ctrl.userData.inputSource.hand), side = ctrl.userData.side;
     castFromCtrl(ctrl);
     if (isHand) { if (now - lastHandClick < 350 || !skeletonHands.isHandRaised(side, headW.y) || raycaster.ray.direction.y < -0.58 || !skeletonHands.isTruePinch(side)) return; lastHandClick = now; }
-    if (side !== 'left') { const ab = skeletonHands.getArmButtonHit(); ab.forEach(b => b.updateMatrixWorld(true)); const ah = ab.length ? raycaster.intersectObjects(ab, false) : []; if (ah.length && ah[0].object.userData.onActivate) { pulseHaptic(ctrl); ah[0].object.userData.onActivate(); return; } }
-    if (side !== 'right') { const pb = skeletonHands.getPowersButtonHit(); pb.forEach(b => b.updateMatrixWorld(true)); const ph = pb.length ? raycaster.intersectObjects(pb, false) : []; if (ph.length && ph[0].object.userData.onActivate) { pulseHaptic(ctrl); ph[0].object.userData.onActivate(); return; } }
+    if (side !== 'left') { const ab = skeletonHands.getArmButtonHit(); ab.forEach(b => b.updateMatrixWorld(true)); const ah = ab.length ? raycaster.intersectObjects(ab, false) : []; if (ah.length && ah[0].object.userData.onActivate) { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); ah[0].object.userData.onActivate(); return; } }
+    if (side !== 'right') { const pb = skeletonHands.getPowersButtonHit(); pb.forEach(b => b.updateMatrixWorld(true)); const ph = pb.length ? raycaster.intersectObjects(pb, false) : []; if (ph.length && ph[0].object.userData.onActivate) { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); ph[0].object.userData.onActivate(); return; } }
     const visUi = getVisibleUiPanels(); visUi.forEach(p => p.updateMatrixWorld(true));
-    const uH = raycaster.intersectObjects(visUi, false); if (uH.length && uH[0].uv) { pulseHaptic(ctrl); uH[0].object.userData.handleUv(uH[0].uv); return; }
-    if (tabletSys.ui.activeTool === 'select' || tabletSys.ui.activeTool === 'delete') { if (trySelectOrDeleteRay()) pulseHaptic(ctrl); return; }
-    if (tabletSys.ui.activeTool === 'holo_grab') { if (holoLab.tryGrab(ctrl, raycaster)) { pulseHaptic(ctrl); return; } }
-    if (tabletSys.ui.activeTool === 'portal_gun') { pulseHaptic(ctrl); firePortalGun(raycaster.ray); return; }
-    const cbH = raycaster.intersectObjects(getAllChalkboards().map(b => b.mesh), false); if (cbH.length && cbH[0].uv) { const api = cbH[0].object.userData.boardApi; api.beginStroke(cbH[0].uv); ctrl.userData.drawingBoard = api; return; }
-    const bH = raycaster.intersectObjects(getAllButtons(), false); if (bH.length && bH[0].object.userData.onActivate) { pulseHaptic(ctrl); bH[0].object.userData.onActivate(); return; }
-    if (tabletSys.ui.activeTool === 'sketch') { startAirSketch(raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.22), ctrl); return; }
-    if (tabletSys.ui.activeTool === 'measure') { const sf = []; if (roomScanner.group.visible) sf.push(roomScanner.group); if (!tabletSys.ui.passthrough && env) env.floorMeshes.forEach(m => sf.push(m)); const sH = sf.length ? raycaster.intersectObjects(sf, true).filter(h => h.object.isMesh) : []; placeMeasurePoint(sH.length ? sH[0].point : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.35)); return; }
-    // Zero-G Powers (Crossbow Blink, Slingshot, Palm Thrusters)
-    if (!tabletSys.ui.passthrough && env?.isFreeRoamSpace) { if (zeroG.onSelectStart(ctrl, raycaster, env, roomGroup)) { pulseHaptic(ctrl); return; } if (zeroG.powers.thrusters) return; }
+    const uH = raycaster.intersectObjects(visUi, false); if (uH.length && uH[0].uv) { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); uH[0].object.userData.handleUv(uH[0].uv); return; }
+    if (tabletSys.ui.activeTool === 'select' || tabletSys.ui.activeTool === 'delete') { zeroG.blockTriggerUntilRelease(side); if (trySelectOrDeleteRay()) pulseHaptic(ctrl); return; }
+    if (tabletSys.ui.activeTool === 'holo_grab') { if (holoLab.tryGrab(ctrl, raycaster)) { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); return; } }
+    if (tabletSys.ui.activeTool === 'portal_gun') { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); firePortalGun(raycaster.ray); return; }
+    const cbH = raycaster.intersectObjects(getAllChalkboards().map(b => b.mesh), false); if (cbH.length && cbH[0].uv) { zeroG.blockTriggerUntilRelease(side); const api = cbH[0].object.userData.boardApi; api.beginStroke(cbH[0].uv); ctrl.userData.drawingBoard = api; return; }
+    const bH = raycaster.intersectObjects(getAllButtons(), false); if (bH.length && bH[0].object.userData.onActivate) { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); bH[0].object.userData.onActivate(); return; }
+    if (tabletSys.ui.activeTool === 'sketch') { zeroG.blockTriggerUntilRelease(side); startAirSketch(raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.22), ctrl); return; }
+    if (tabletSys.ui.activeTool === 'measure') { zeroG.blockTriggerUntilRelease(side); const sf = []; if (roomScanner.group.visible) sf.push(roomScanner.group); if (!tabletSys.ui.passthrough && env) env.floorMeshes.forEach(m => sf.push(m)); const sH = sf.length ? raycaster.intersectObjects(sf, true).filter(h => h.object.isMesh) : []; placeMeasurePoint(sH.length ? sH[0].point : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.35)); return; }
+    if (!tabletSys.ui.passthrough && env?.isFreeRoamSpace) { if (zeroG.onSelectStart(ctrl)) { pulseHaptic(ctrl); return; } if (zeroG.powers.thrusters) return; }
     if (!tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false) {
       const maxDist = env.isFreeRoamSpace ? 185 : 16;
       const fH = raycaster.intersectObjects(env.floorMeshes, false);
-      if (fH.length && fH[0].distance > 1.2 && fH[0].distance < maxDist) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { playerRig.position.x = p.x; playerRig.position.z = p.z; if (env.isFreeRoamSpace) playerRig.position.y = p.y + G.getState().settings.seatedBoost; playTone(320, 0.05); } }
+      if (fH.length && fH[0].distance > 1.2 && fH[0].distance < maxDist) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { playerRig.position.x = p.x; playerRig.position.z = p.z; if (env.isFreeRoamSpace) playerRig.position.y = p.y + G.getState().settings.seatedBoost * playerRig.scale.x; playTone(320, 0.05); } }
     }
   } catch (err) { setStatus('SEL ERR: ' + (err?.message || err)); }
 }
@@ -500,7 +498,7 @@ async function launchXR(startInMR = false) {
     document.getElementById('launchScreen').classList.add('hidden'); document.getElementById('phoneBar').classList.add('hidden');
     session.addEventListener('end', () => {
       document.getElementById('launchScreen').classList.remove('hidden');
-      playerRig.position.y = 0; portalGun.group.visible = false; tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); zeroG.hideAllVisuals(); setPassthrough(false);
+      playerRig.position.y = 0; playerRig.scale.setScalar(1); portalGun.group.visible = false; tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); zeroG.hideAllVisuals(); setPassthrough(false);
       if (pendingOpenAtlas) { pendingOpenAtlas = false; setTimeout(() => openAtlasModal('scans'), 180); }
       else if (pendingOpenWh) { pendingOpenWh = false; setTimeout(() => { renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); }, 180); }
       else if (pendingAppLaunch) { const p = pendingAppLaunch; pendingAppLaunch = null; setTimeout(() => { renderOfficeDockLists(); openInOfficeDock(p.name, p.url, !!p.embed); }, 180); }
@@ -524,19 +522,18 @@ renderer.setAnimationLoop((now, frame) => {
     const dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now; frames++;
     if (now - lastFps > 1500) { tabletSys.ui.fps = Math.round((frames * 1000) / (now - lastFps)); frames = 0; lastFps = now; tabletSys.ui.scanSummary = roomScanner.getSummary(); if ((renderer.xr.isPresenting || phoneMode) && (tabletSys.ui.visible || tabletSys.wallGroup.visible)) tabletSys.redrawAll(); }
     if (frame) roomScanner.update(frame, renderer.xr.getReferenceSpace());
+    camera.getWorldPosition(headW);
     holoLab.update(now, dt); activePortals.forEach(pm => { pm.vortex.rotation.z -= dt * 2.2; });
     if (selectBox && selectedItem?.root) selectBox.update();
     let warpPower = 0; if (warpTimer > 0) { warpTimer -= dt; warpPower = Math.sin(Math.max(0, warpTimer / 3.1) * Math.PI); if (warpTimer <= 0 && pendingWarpDest) { const d = pendingWarpDest; pendingWarpDest = null; loadSpace(d, false); } }
-    if (!tabletSys.ui.passthrough) env?.update(now, dt, warpPower);
+    if (!tabletSys.ui.passthrough) env?.update(now, dt, warpPower, headW);
     if (!renderer.xr.isPresenting) { controls2d.update(); portalGun.group.visible = false; reticle.visible = false; aimDot.visible = false; }
     else {
-      camera.getWorldPosition(headW);
       const session = renderer.xr.getSession();
       skeletonHands.update(session, grips, hands);
       if (now > portalCooldownUntil && activePortals.length) { for (const pm of activePortals) { if (Math.hypot(headW.x - pm.group.position.x, headW.z - pm.group.position.z) < 0.68 && Math.abs(headW.y - pm.group.position.y) < 1.35) { warpViaPortal(pm.portalData.destId); break; } } }
-      // Zero-G Engine in Asteroid Citadel
       if (!tabletSys.ui.passthrough && env?.isFreeRoamSpace) {
-        zeroG.update({ now, dt, isXR: true, env, roomGroup, session, controllers, skeletonHands, raycaster, headW, seatedBoost: G.getState().settings.seatedBoost });
+        zeroG.update({ now, dt, isXR: true, env, roomGroup, session, controllers, skeletonHands, raycaster, seatedBoost: G.getState().settings.seatedBoost });
       }
       if (session && env) {
         for (const src of session.inputSources) {
@@ -555,7 +552,6 @@ renderer.setAnimationLoop((now, frame) => {
           }
         }
       }
-      // Left-Arm MENU Tap (with Right fingertip) & Right-Arm POWERS Tap (with Left fingertip)
       const scRig = playerRig.scale.x; aimDot.scale.setScalar(scRig);
       const rTip = skeletonHands.getRightTipWorld(), lTip = skeletonHands.getLeftTipWorld();
       if (rTip && now - lastArmTap > 1100) { const lb = skeletonHands.getLeftBtnWorld(btnW); if (lb && lb.y > headW.y - 0.42 * scRig && rTip.distanceTo(lb) < 0.048 * scRig) { camera.getWorldDirection(fwd); if (fwd.dot(lb.clone().sub(headW).normalize()) > 0.42) { lastArmTap = now; pulseHaptic(controllers.find(c => c.userData.connected && c.userData.side === 'right')); handleAction('toggle_tablet'); } } }
