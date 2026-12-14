@@ -237,7 +237,17 @@ async function mountTableMapDiorama(targetGrp, choice) {
   if (!buf) { buildHoloFallback(); return; }
   gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, box = new THREE.Box3().setFromObject(m), sz = Math.max(0.01, box.getSize(new THREE.Vector3()).length()), c = box.getCenter(new THREE.Vector3()), sc = 1.25 / sz; m.scale.setScalar(sc); m.position.set(-c.x * sc, -box.min.y * sc + 0.02, -c.z * sc); targetGrp.add(m); }, () => buildHoloFallback());
 }
-async function mountImportedWorld(sp) { disposeGroup(worldModelGroup); if (sp.type !== 'glb_world' || !sp.dbKey) return; const buf = await readAssetBuffer(sp.dbKey); if (!buf) return setStatus('World missing'); gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z); worldModelGroup.add(m); syncModelVisibility(); setStatus(sp.name + ' Ready!'); }, () => setStatus('GLB ERR')); }
+async function mountImportedWorld(sp) {
+  disposeGroup(worldModelGroup); if (sp.type !== 'glb_world' || !sp.dbKey) return;
+  let buf = await readAssetBuffer(sp.dbKey);
+  const drvId = sp.dbKey === 'loft_glb' ? G.getLoftDriveId() : (sp.driveFileId || '');
+  if (!buf && drvId) {
+    try { buf = await cloudVault.downloadGlbFromDrive(drvId, sp.name); await saveAssetBuffer(sp.dbKey, buf); }
+    catch (e) { return setStatus('Sign in to Drive to load'); }
+  }
+  if (!buf) return setStatus('World file not synced');
+  gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z); worldModelGroup.add(m); syncModelVisibility(); setStatus(sp.name + ' Ready!'); }, () => setStatus('GLB ERR'));
+}
 function syncModelVisibility() { const inMR = tabletSys.ui.passthrough, cur = G.getSpace(G.getState().currentSpaceId); loftGroup.visible = false; worldModelGroup.visible = !inMR && cur.type === 'glb_world'; }
 document.getElementById('loftFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(); await saveAssetBuffer('loft_glb', b); document.getElementById('studioDrawer').classList.add('hidden'); loadSpace(G.getState().currentSpaceId, true); setStatus('Loft loaded on Holo Table!'); e.target.value = ''; });
 document.getElementById('worldFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(), k = 'glb_' + Date.now().toString(36); await saveAssetBuffer(k, b); document.getElementById('studioDrawer').classList.add('hidden'); const sp = G.addImportedWorld(f.name, k); loadSpace(sp.id, false); e.target.value = ''; });
