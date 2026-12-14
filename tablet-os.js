@@ -47,10 +47,12 @@ export function createTabletSystem({ graph, onAction, onSound }) {
   wallGroup.add(wallLeft.group, wallCenter.group, wallRight.group);
   const panels = [handPanel.screen, wallLeft.screen, wallCenter.screen, wallRight.screen];
 
-  function summonMainScreen(headPos, headDir) {
+  function summonMainScreen(headPos, headDir, sc = 1) {
     const f = headDir.clone(); f.y = 0; if (f.lengthSq() < 0.001) f.set(0, 0, -1); f.normalize();
-    handTabletGroup.position.set(headPos.x + f.x * 0.88, Math.max(0.95, headPos.y - 0.08), headPos.z + f.z * 0.88);
-    handTabletGroup.lookAt(headPos.x, headPos.y - 0.02, headPos.z);
+    handTabletGroup.scale.setScalar(sc);
+    const py = sc < 0.5 ? (headPos.y - 0.04 * sc) : Math.max(0.95, headPos.y - 0.08);
+    handTabletGroup.position.set(headPos.x + f.x * 0.88 * sc, py, headPos.z + f.z * 0.88 * sc);
+    handTabletGroup.lookAt(headPos.x, headPos.y - 0.02 * sc, headPos.z);
     handTabletGroup.visible = true; ui.visible = true; drawHandTablet();
   }
   function hideMainScreen() { handTabletGroup.visible = false; ui.visible = false; }
