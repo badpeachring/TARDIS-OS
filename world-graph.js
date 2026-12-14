@@ -18,7 +18,7 @@
   ];
   function defaultState() {
     return {
-      version: 5,
+      version: 6,
       currentSpaceId: 'console_room',
       selectedDestId: 'web_tools',
       settings: { mood: 'capaldi', seatedBoost: 0.38, smoothTurn: false, ambientAudio: true, floorTeleport: true },
@@ -26,40 +26,54 @@
         { id: 'console_room', name: 'Capaldi Console Room', type: 'tardis', color: '#f59e0b' },
         { id: 'web_tools', name: 'Web Tools Loft', type: 'web_tools', color: '#f472b6' },
         { id: 'pine_park', name: 'Starlight Pine Park', type: 'park', color: '#34d399' },
-        { id: 'observatory', name: 'Orbital Observatory', type: 'space', color: '#38bdf8' },
-        { id: 'project_lab_1', name: 'Maker Sanctuary 01', type: 'studio', color: '#fb7185' }
+        { id: 'observatory', name: 'Orbital Observatory', type: 'space', color: '#38bdf8' }
       ]
     };
   }
   function defaultExtras() {
     return {
       sketches: {}, props: {}, portals: {}, hiddenBuiltins: {}, builtinTransforms: {},
+      scans: [],
       bookmarks: DEFAULT_BOOKMARKS.slice(),
       webhooks: DEFAULT_WEBHOOKS.slice(),
       activeWebhookId: 'wh_test',
       tasks: [
-        { text: 'Test Phone 2D Mode & Master Screen', done: false },
-        { text: 'Select, Move or Delete any room furniture', done: false },
-        { text: 'Fire a live 3D Webhook Panel', done: false },
-        { text: 'Wire ESP32-S3 HTTP endpoint', done: false }
+        { text: 'Organize Room & Object Scans in Scan Vault', done: false },
+        { text: 'Sync TARDIS to Firebase & 5TB Drive', done: false },
+        { text: 'Fire a live 3D Webhook Panel', done: false }
       ]
     };
   }
   function loadJson(key, fb) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fb; } catch { return fb; } }
   let state = loadJson(STATE_KEY, null);
   if (!state || !Array.isArray(state.spaces) || !state.spaces.length) state = defaultState();
-  if (!state.spaces.some(s => s.id === 'web_tools')) state.spaces.splice(1, 0, { id: 'web_tools', name: 'Web Tools Loft', type: 'web_tools', color: '#f472b6' });
   let boards = loadJson(BOARDS_KEY, {});
   let extras = loadJson(EXTRAS_KEY, null);
   if (!extras || !extras.sketches) extras = defaultExtras();
-  if (!extras.portals) extras.portals = {};
-  if (!extras.hiddenBuiltins) extras.hiddenBuiltins = {};
-  if (!extras.builtinTransforms) extras.builtinTransforms = {};
-  if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
-  if (!Array.isArray(extras.webhooks) || !extras.webhooks.length) extras.webhooks = DEFAULT_WEBHOOKS.slice();
-  if (!extras.activeWebhookId) extras.activeWebhookId = extras.webhooks[0].id;
-  Object.keys(extras.props || {}).forEach(k => (extras.props[k] || []).forEach((p, i) => { if (!p.id) p.id = 'pr_' + k + '_' + i; }));
-  Object.keys(extras.sketches || {}).forEach(k => (extras.sketches[k] || []).forEach((s, i) => { if (!s.id) s.id = 'sk_' + k + '_' + i; }));
+
+  function cleanAndMigrate() {
+    // Remove junk auto-generated studio/project rooms
+    state.spaces = state.spaces.filter(s => s.type !== 'studio' && s.id !== 'project_lab_1');
+    if (!state.spaces.some(s => s.id === 'console_room')) state.spaces.unshift({ id: 'console_room', name: 'Capaldi Console Room', type: 'tardis', color: '#f59e0b' });
+    if (!state.spaces.some(s => s.id === 'web_tools')) state.spaces.splice(1, 0, { id: 'web_tools', name: 'Web Tools Loft', type: 'web_tools', color: '#f472b6' });
+    if (!state.spaces.some(s => s.id === state.currentSpaceId)) state.currentSpaceId = 'console_room';
+    if (!state.spaces.some(s => s.id === state.selectedDestId)) state.selectedDestId = (state.spaces[1] || state.spaces[0]).id;
+    if (!extras.portals) extras.portals = {};
+    if (!extras.hiddenBuiltins) extras.hiddenBuiltins = {};
+    if (!extras.builtinTransforms) extras.builtinTransforms = {};
+    if (!Array.isArray(extras.scans)) extras.scans = [];
+    if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
+    if (!Array.isArray(extras.webhooks) || !extras.webhooks.length) extras.webhooks = DEFAULT_WEBHOOKS.slice();
+    if (!extras.activeWebhookId) extras.activeWebhookId = extras.webhooks[0].id;
+    // Auto-migrate existing glb_world spaces into the unified Scan Vault
+    state.spaces.filter(s => s.type === 'glb_world' && s.dbKey).forEach(sp => {
+      if (!extras.scans.some(sc => sc.dbKey === sp.dbKey)) {
+        extras.scans.push({ id: 'sc_' + sp.id, name: sp.name, category: 'room', dbKey: sp.dbKey, driveFileId: sp.driveFileId || '', spaceId: sp.id, createdAt: Date.now() });
+      }
+    });
+    Object.keys(extras.props || {}).forEach(k => (extras.props[k] || []).forEach((p, i) => { if (!p.id) p.id = 'pr_' + k + '_' + i; }));
+    Object.keys(extras.sketches || {}).forEach(k => (extras.sketches[k] || []).forEach((s, i) => { if (!s.id) s.id = 'sk_' + k + '_' + i; }));
+  }
   let myApps = [
     { name: 'App-Forge', url: 'https://badpeachring.github.io/App-Forge/', color: '#f472b6' },
     { name: 'Skill-Tree', url: 'https://badpeachring.github.io/Skill-Tree/', color: '#34d399' }
@@ -68,6 +82,8 @@
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch {} };
   const saveBoards = () => { try { localStorage.setItem(BOARDS_KEY, JSON.stringify(boards)); } catch {} };
   const saveExtras = () => { try { localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras)); } catch {} };
+  cleanAndMigrate(); saveState(); saveExtras();
+
   function pushUndo() {
     try {
       undoStack.push(JSON.stringify({ props: extras.props, sketches: extras.sketches, portals: extras.portals, hiddenBuiltins: extras.hiddenBuiltins, builtinTransforms: extras.builtinTransforms }));
@@ -80,6 +96,16 @@
     getSpace: (id) => state.spaces.find(s => s.id === id) || state.spaces[0],
     setCurrentSpace: (id) => { if (state.spaces.some(s => s.id === id)) { state.currentSpaceId = id; saveState(); } },
     setSelectedDest: (id) => { if (state.spaces.some(s => s.id === id)) { state.selectedDestId = id; saveState(); } },
+    removeSpace: (id) => {
+      if (id === 'console_room') return false;
+      const before = state.spaces.length;
+      state.spaces = state.spaces.filter(s => s.id !== id);
+      if (state.spaces.length === before) return false;
+      if (state.currentSpaceId === id) state.currentSpaceId = 'console_room';
+      if (state.selectedDestId === id) state.selectedDestId = (state.spaces[1] || state.spaces[0]).id;
+      extras.scans = extras.scans.filter(sc => sc.spaceId !== id);
+      saveState(); saveExtras(); return true;
+    },
     cycleDest: (dir = 1) => {
       const list = state.spaces; if (!list.length) return state.spaces[0];
       const idx = Math.max(0, list.findIndex(s => s.id === state.selectedDestId));
@@ -87,18 +113,45 @@
       if (list.length > 1 && next.id === state.currentSpaceId) next = list[(idx + dir * 2 + list.length * 2) % list.length];
       state.selectedDestId = next.id; saveState(); return next;
     },
-    forgeSpace: (customName) => {
-      const n = state.spaces.filter(s => s.type === 'studio').length + 1;
-      const sp = { id: 'studio_' + Date.now().toString(36), name: customName || ('Project Room ' + String(n).padStart(2, '0')), type: 'studio', color: PALETTE[n % PALETTE.length] };
-      state.spaces.push(sp); state.selectedDestId = sp.id; saveState(); return sp;
-    },
     addImportedWorld: (name, dbKey, driveFileId = '') => {
-      const raw = String(name || 'Custom World');
+      const raw = String(name || 'Room Scan');
       const noExt = raw.includes('.') ? raw.slice(0, raw.lastIndexOf('.')) : raw;
-      const clean = noExt.split('_').join(' ').split('-').join(' ').trim().slice(0, 22) || 'Custom World';
+      const clean = noExt.split('_').join(' ').split('-').join(' ').trim().slice(0, 24) || 'Room Scan';
       const id = 'world_' + Date.now().toString(36);
       const sp = { id, name: clean, type: 'glb_world', dbKey, driveFileId, color: PALETTE[state.spaces.length % PALETTE.length] };
-      state.spaces.push(sp); state.selectedDestId = id; saveState(); return sp;
+      state.spaces.push(sp); state.selectedDestId = id; saveState();
+      if (!extras.scans.some(sc => sc.dbKey === dbKey)) {
+        extras.scans.unshift({ id: 'sc_' + Date.now().toString(36), name: clean, category: 'room', dbKey, driveFileId, spaceId: id, createdAt: Date.now() });
+        saveExtras();
+      }
+      return sp;
+    },
+    getScans: (cat = 'all') => cat === 'all' ? extras.scans : extras.scans.filter(s => s.category === cat),
+    getScan: (id) => extras.scans.find(s => s.id === id) || null,
+    addScan: ({ name, category = 'object', dbKey, driveFileId = '', sizeKb = 0, spaceId = '' }) => {
+      const raw = String(name || '3D Scan');
+      const noExt = raw.includes('.') ? raw.slice(0, raw.lastIndexOf('.')) : raw;
+      const clean = noExt.split('_').join(' ').split('-').join(' ').trim().slice(0, 24) || '3D Scan';
+      let linkedSpaceId = spaceId;
+      if (category === 'room' && !linkedSpaceId) {
+        const sid = 'world_' + Date.now().toString(36);
+        state.spaces.push({ id: sid, name: clean, type: 'glb_world', dbKey, driveFileId, color: PALETTE[state.spaces.length % PALETTE.length] });
+        state.selectedDestId = sid; saveState(); linkedSpaceId = sid;
+      }
+      const item = { id: 'sc_' + Date.now().toString(36), name: clean, category, dbKey, driveFileId, sizeKb, spaceId: linkedSpaceId, createdAt: Date.now() };
+      extras.scans.unshift(item); saveExtras(); return item;
+    },
+    removeScan: (scanId) => {
+      const target = extras.scans.find(s => s.id === scanId);
+      if (!target) return false;
+      extras.scans = extras.scans.filter(s => s.id !== scanId);
+      if (target.spaceId && target.spaceId !== 'console_room') {
+        state.spaces = state.spaces.filter(s => s.id !== target.spaceId);
+        if (state.currentSpaceId === target.spaceId) state.currentSpaceId = 'console_room';
+        if (state.selectedDestId === target.spaceId) state.selectedDestId = (state.spaces[1] || state.spaces[0]).id;
+        saveState();
+      }
+      saveExtras(); return true;
     },
     setSpaceDriveId: (spaceId, fileId) => { const s = state.spaces.find(x => x.id === spaceId); if (s) { s.driveFileId = fileId; saveState(); } },
     getLoftDriveId: () => extras.loftDriveId || '',
@@ -106,10 +159,10 @@
     getSnapshotObject: () => ({ state, boards, extras }),
     importSnapshotObject: (snap) => {
       if (!snap) return false;
-      if (snap.state && Array.isArray(snap.state.spaces)) { state = snap.state; saveState(); }
-      if (snap.boards) { boards = snap.boards; saveBoards(); }
-      if (snap.extras) { extras = snap.extras; saveExtras(); }
-      return true;
+      if (snap.state && Array.isArray(snap.state.spaces)) state = snap.state;
+      if (snap.boards) boards = snap.boards;
+      if (snap.extras) extras = snap.extras;
+      cleanAndMigrate(); saveState(); saveBoards(); saveExtras(); return true;
     },
     cycleMood: () => { const i = MOOD_LIST.indexOf(state.settings.mood); state.settings.mood = MOOD_LIST[(i + 1) % MOOD_LIST.length]; saveState(); return state.settings.mood; },
     setSetting: (k, v) => { state.settings[k] = v; saveState(); },
@@ -153,6 +206,6 @@
     },
     getTasks: () => extras.tasks,
     toggleTask: (idx) => { if (extras.tasks[idx]) { extras.tasks[idx].done = !extras.tasks[idx].done; saveExtras(); } },
-    exportSnapshot: () => { const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), state, boards, extras }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tardis-os-v57-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); }
+    exportSnapshot: () => { const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), state, boards, extras }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tardis-os-v59-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); }
   };
 })();
