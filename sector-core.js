@@ -136,6 +136,7 @@ export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeab
       oasis.update(now, dt);
       wreck.update(now, dt);
       frozen.update(now, dt);
+      horror.update(now, dt);
     }
   };
 }
