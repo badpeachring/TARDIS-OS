@@ -9,6 +9,7 @@ import { createPortalGunModel, createPortalMesh, playPortalSound } from './porta
 import { createRoomScanner } from './room-scanner.js?v=50';
 import { createHoloLab } from './holo-lab.js?v=50';
 import { createSkeletonHands } from './skeleton-hands.js?v=55';
+import { createCloudVault } from './cloud-vault.js?v=58';
 
 const G = window.TardisGraph;
 const tex = createProceduralTextures();
