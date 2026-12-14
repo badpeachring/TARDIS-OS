@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProceduralTextures, makePanelTex } from './textures.js?v=31';
-import { buildSpaceEnvironment } from './environments.js?v=71';
+import { buildSpaceEnvironment } from './environments.js?v=72';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
 import { createTabletSystem } from './tablet-os.js?v=71';
 import { createPortalGunModel, createPortalMesh, playPortalSound } from './portal-gun.js?v=41';
@@ -12,6 +12,7 @@ import { createSkeletonHands } from './skeleton-hands.js?v=67';
 import { createCloudVault } from './cloud-vault.js?v=59';
 import { createZeroGSystem } from './zero-g.js?v=71';
 import { recordSecretFound } from './sector-core.js?v=71';
+import { createEdenBuilder } from './eden-builder.js?v=72';
 
 const G = window.TardisGraph;
 const tex = createProceduralTextures();
@@ -48,6 +49,7 @@ const tabletSys = createTabletSystem({ graph: G, onAction: handleAction, onSound
 const roomScanner = createRoomScanner({ onStatus: setStatus }); playerRig.add(roomScanner.group);
 const holoLab = createHoloLab({ onStatus: setStatus, onSound: playTone }); scene.add(holoLab.group);
 const zeroG = createZeroGSystem({ scene, playerRig, camera, onSound: playTone, onStatus: setStatus, onToggleShrink: () => handleAction('toggle_shrink'), getAudioCtx: () => audioCtx, ensureAudio });
+const edenBuilder = createEdenBuilder({ scene, playerRig, camera, graph: G, onSound: playTone, onStatus: setStatus, onSyncCloud: autoPushCloud });
 const skeletonHands = createSkeletonHands({ playerRig, onToggleScreen: () => handleAction('toggle_tablet'), onTogglePowers: () => handleAction('toggle_powers'), onEmergencyAbort: () => handleAction('emergency_abort') });
 const cloudVault = createCloudVault({
   onStatus: (m) => { setStatus(m); const el = document.getElementById('cloudLogOut'); if (el) el.textContent = m; const s2 = document.getElementById('atlasScanStatus'); if (s2) s2.textContent = m; },
@@ -66,7 +68,7 @@ function setStatus(msg) {
   tabletSys.redrawAll();
   const ps = document.getElementById('phoneStatus'), pt = document.getElementById('phoneToolPill');
   if (ps) ps.textContent = String(msg).slice(0, 44);
-  if (pt) pt.textContent = tabletSys.ui.activeTool.toUpperCase();
+  if (pt) pt.textContent = env?.isEdenBuildSpace ? 'EDEN' : tabletSys.ui.activeTool.toUpperCase();
 }
 function activeSpaceKey() { return tabletSys.ui.passthrough ? 'passthrough_mr' : G.getState().currentSpaceId; }
 function getHeadPose() { const pos = new THREE.Vector3(), dir = new THREE.Vector3(); camera.getWorldPosition(pos); camera.getWorldDirection(dir); return { pos, dir }; }
@@ -181,7 +183,7 @@ function renderAtlasModal() {
       const acts = document.createElement('div'); acts.className = 'flex gap-1.5 shrink-0';
       const goB = document.createElement('button'); goB.type = 'button'; goB.className = 'px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black'; goB.textContent = 'Warp'; goB.onclick = () => { document.getElementById('atlasModal').classList.add('hidden'); setPhoneMode(true); handleAction('warp_direct', sp.id); };
       acts.appendChild(goB);
-      if (sp.id !== 'console_room' && sp.id !== 'asteroid_home') { const delB = document.createElement('button'); delB.type = 'button'; delB.className = 'px-2 py-1 rounded-lg bg-rose-950 border border-rose-500/50 text-rose-300 font-bold'; delB.textContent = 'X'; delB.onclick = () => { G.removeSpace(sp.id); autoPushCloud(); loadSpace(G.getState().currentSpaceId, true); renderAtlasModal(); }; acts.appendChild(delB); }
+      if (sp.id !== 'console_room' && sp.id !== 'asteroid_home' && sp.id !== 'eden') { const delB = document.createElement('button'); delB.type = 'button'; delB.className = 'px-2 py-1 rounded-lg bg-rose-950 border border-rose-500/50 text-rose-300 font-bold'; delB.textContent = 'X'; delB.onclick = () => { G.removeSpace(sp.id); autoPushCloud(); loadSpace(G.getState().currentSpaceId, true); renderAtlasModal(); }; acts.appendChild(delB); }
       card.append(info, acts); tList.appendChild(card);
     });
   }
@@ -201,7 +203,7 @@ function setPhoneMode(on) {
   phoneMode = on;
   document.getElementById('launchScreen').classList.toggle('hidden', on);
   document.getElementById('phoneBar').classList.toggle('hidden', !on);
-  if (!on) { tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); }
+  if (!on) { tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); edenBuilder.hidePanel(); }
   setStatus(on ? 'Phone Mode • Tap Master or Powers' : G.getSpace(G.getState().currentSpaceId).name);
 }
 document.getElementById('phoneTestBtn').onclick = () => { ensureAudio(); setPhoneMode(true); };
@@ -213,7 +215,7 @@ document.getElementById('studioDrawerBtn').onclick = () => document.getElementBy
 document.getElementById('studioCloseBtn').onclick = () => document.getElementById('studioDrawer').classList.add('hidden');
 document.getElementById('cloudVaultBtn').onclick = () => { document.getElementById('studioDrawer').classList.add('hidden'); document.getElementById('cloudModal').classList.remove('hidden'); };
 document.getElementById('cloudCloseBtn').onclick = () => document.getElementById('cloudModal').classList.add('hidden');
-document.getElementById('cloudSignInBtn').onclick = async () => { try { await cloudVault.signInGoogle(); const snap = await cloudVault.pullFromFirestore(); if (snap) { G.importSnapshotObject(snap); loadSpace(G.getState().currentSpaceId, false); document.getElementById('cloudLogOut').textContent = 'Synced rooms & scans from Firebase!'; } } catch (e) { document.getElementById('cloudLogOut').textContent = 'Auth Error: ' + e.message; } };
+document.getElementById('cloudSignInBtn').onclick = async () => { try { await cloudVault.signInGoogle(); const snap = await cloudVault.pullFromFirestore(); if (snap) { G.importSnapshotObject(snap); loadSpace(G.getState().currentSpaceId, false); document.getElementById('cloudLogOut').textContent = 'Synced rooms, Eden & scans!'; } } catch (e) { document.getElementById('cloudLogOut').textContent = 'Auth Error: ' + e.message; } };
 document.getElementById('cloudSignOutBtn').onclick = () => cloudVault.signOutGoogle();
 document.getElementById('cloudPushBtn').onclick = async () => { try { await cloudVault.pushToFirestore(G.getSnapshotObject()); } catch (e) { document.getElementById('cloudLogOut').textContent = e.message; } };
 document.getElementById('cloudPullBtn').onclick = async () => { try { const snap = await cloudVault.pullFromFirestore(); if (snap) { G.importSnapshotObject(snap); loadSpace(G.getState().currentSpaceId, false); document.getElementById('cloudLogOut').textContent = 'Pulled latest TARDIS from Firebase!'; } else document.getElementById('cloudLogOut').textContent = 'No cloud save yet — tap Push first.'; } catch (e) { document.getElementById('cloudLogOut').textContent = e.message; } };
@@ -281,24 +283,27 @@ function rebuildEditsForSpace() {
 
 function setPassthrough(on) {
   tabletSys.ui.passthrough = on; roomGroup.visible = !on; mrLight.visible = on; mrDir.visible = on; syncModelVisibility();
-  if (on) { zeroG.hideAllVisuals(); scene.background = null; scene.fog = null; renderer.setClearColor(0x000000, 0); playerRig.position.set(0, 0, 0); playerRig.rotation.set(0, 0, 0); roomScanner.setVisible(true); tabletSys.ui.scanVisible = true; const { pos, dir } = getHeadPose(); tabletSys.summonWall(pos, dir); document.getElementById('roomLabel').textContent = 'AR LAB • Passthrough'; }
+  if (on) { zeroG.hideAllVisuals(); edenBuilder.hidePanel(); scene.background = null; scene.fog = null; renderer.setClearColor(0x000000, 0); playerRig.position.set(0, 0, 0); playerRig.rotation.set(0, 0, 0); roomScanner.setVisible(true); tabletSys.ui.scanVisible = true; const { pos, dir } = getHeadPose(); tabletSys.summonWall(pos, dir); document.getElementById('roomLabel').textContent = 'AR LAB • Passthrough'; }
   else { roomScanner.setVisible(false); tabletSys.ui.scanVisible = false; scene.background = new THREE.Color(savedBgHex); scene.fog = savedFog; renderer.setClearColor(savedBgHex, 1); if (renderer.xr.isPresenting) playerRig.position.y = G.getState().settings.seatedBoost; tabletSys.wallGroup.visible = false; tabletSys.ui.wallVisible = false; document.getElementById('roomLabel').textContent = G.getSpace(G.getState().currentSpaceId).name; }
   rebuildEditsForSpace(); rebuildPortalsForSpace(); tabletSys.redrawAll();
 }
 function loadSpace(id, keepPos = false) {
+  edenBuilder.detachRoom();
   disposeGroup(roomGroup); disposeGroup(worldModelGroup); G.setCurrentSpace(id); zeroG.fullStop(); playerRig.scale.setScalar(1); phoneShrunk = false; controls2d.minDistance = 0.5;
   const sp = G.getSpace(id);
   env = buildSpaceEnvironment({ scene, roomGroup, space: sp, graph: G, tex, onAction: handleAction, onSound: playTone, onMountTableMap: mountTableMapDiorama });
   savedBgHex = scene.background ? scene.background.getHex() : 0x0b0806; savedFog = scene.fog;
+  if (env.isEdenBuildSpace) edenBuilder.attachRoom(roomGroup, env.floorMeshes, env.interactables);
   if (sp.type === 'glb_world') mountImportedWorld(sp);
   syncModelVisibility();
   if (tabletSys.ui.passthrough) { roomGroup.visible = false; scene.background = null; scene.fog = null; renderer.setClearColor(0x000000, 0); } else document.getElementById('roomLabel').textContent = sp.name;
   if (!keepPos) {
     const baseY = (env.spawn.y || 0) + (renderer.xr.isPresenting ? G.getState().settings.seatedBoost : 0);
     playerRig.position.set(env.spawn.x, baseY, env.spawn.z); playerRig.rotation.set(0, 0, 0);
-    controls2d.maxDistance = env.isFreeRoamSpace ? 820 : 40;
+    controls2d.maxDistance = env.isFreeRoamSpace ? 820 : (env.isEdenBuildSpace ? 150 : 40);
     if (!renderer.xr.isPresenting) {
       if (env.isFreeRoamSpace) { camera.position.set(14, 24, 58); controls2d.target.set(16, 28, -18); }
+      else if (env.isEdenBuildSpace) { camera.position.set(0, 12, 34); controls2d.target.set(0, 2, 0); }
       else { camera.position.set(env.spawn.x, 1.85, env.spawn.z + 1.4); controls2d.target.set(sp.type === 'web_tools' ? 0.4 : 0, 1.4, sp.type === 'web_tools' ? 0.2 : 0); }
     }
   }
@@ -310,12 +315,17 @@ async function handleAction(action, payload) {
     const st = G.getState();
     if (action === 'toggle_tablet') {
       if (tabletSys.ui.visible) { tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playTone(420, 0.06); }
-      else { zeroG.hidePowersPanel(); skeletonHands.setPowersOpenVisual(false); const { pos, dir } = getHeadPose(); tabletSys.summonMainScreen(pos, dir, renderer.xr.isPresenting ? playerRig.scale.x : (phoneShrunk ? 0.14 : 1)); skeletonHands.setScreenOpenVisual(true); playTone(680, 0.08); }
+      else { zeroG.hidePowersPanel(); edenBuilder.hidePanel(); skeletonHands.setPowersOpenVisual(false); const { pos, dir } = getHeadPose(); tabletSys.summonMainScreen(pos, dir, renderer.xr.isPresenting ? playerRig.scale.x : (phoneShrunk ? 0.14 : 1)); skeletonHands.setScreenOpenVisual(true); playTone(680, 0.08); }
     } else if (action === 'toggle_powers') {
       tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false);
-      const { pos, dir } = getHeadPose(); zeroG.togglePowersPanel(pos, dir, renderer.xr.isPresenting ? playerRig.scale.x : (phoneShrunk ? 0.14 : 1)); skeletonHands.setPowersOpenVisual(zeroG.isPanelOpen());
+      const { pos, dir } = getHeadPose();
+      if (env?.isEdenBuildSpace) {
+        zeroG.hidePowersPanel(); edenBuilder.togglePanel(pos, dir); skeletonHands.setPowersOpenVisual(edenBuilder.isPanelOpen());
+      } else {
+        edenBuilder.hidePanel(); zeroG.togglePowersPanel(pos, dir, renderer.xr.isPresenting ? playerRig.scale.x : (phoneShrunk ? 0.14 : 1)); skeletonHands.setPowersOpenVisual(zeroG.isPanelOpen());
+      }
     } else if (action === 'emergency_abort') {
-      zeroG.disableAllPowers(); playerRig.scale.setScalar(1); phoneShrunk = false;
+      zeroG.disableAllPowers(); edenBuilder.setMode('pointer'); edenBuilder.setFlyMode(false); edenBuilder.hidePanel(); playerRig.scale.setScalar(1); phoneShrunk = false;
       tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); skeletonHands.setPowersOpenVisual(false);
       setPassthrough(false); playTone(880, 0.08, 'triangle'); setTimeout(() => playTone(520, 0.14, 'triangle'), 90);
       loadSpace('console_room', false); setStatus('ABORT: All Powers OFF -> Capaldi Room');
@@ -323,7 +333,7 @@ async function handleAction(action, payload) {
     else if (action === 'spawn_scan_holo') { const sc = G.getScan(payload); if (!sc) return setStatus('Scan not found'); setStatus('Loading ' + sc.name + '...'); const buf = await loadOrDownloadBuffer(sc.dbKey, sc.driveFileId, sc.name); if (!buf) return setStatus('File missing — sign in to Drive'); holoLab.spawnGlbHologram(buf, sc.name, getSpawnPointAhead(1.05)); tabletSys.ui.activeTool = 'holo_grab'; tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); setStatus('Spawned ' + sc.name); }
     else if (action === 'enter_scan_room') { const sc = G.getScan(payload); if (!sc) return setStatus('Scan not found'); let spId = sc.spaceId; if (!spId || !G.getSpaces().some(s => s.id === spId)) { const sp = G.addImportedWorld(sc.name, sc.dbKey, sc.driveFileId); spId = sp.id; } playVworp(); setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); loadSpace(spId, false); }
     else if (action === 'delete_scan') { if (G.removeScan(payload)) { autoPushCloud(); loadSpace(G.getState().currentSpaceId, true); playTone(260, 0.08, 'sawtooth'); setStatus('Deleted scan'); } }
-    else if (action === 'delete_space') { if (payload === 'console_room' || payload === 'asteroid_home') return setStatus('Core room locked'); if (G.removeSpace(payload)) { autoPushCloud(); loadSpace(G.getState().currentSpaceId, true); playTone(260, 0.08, 'sawtooth'); setStatus('Removed room'); } }
+    else if (action === 'delete_space') { if (payload === 'console_room' || payload === 'asteroid_home' || payload === 'eden') return setStatus('Core room locked'); if (G.removeSpace(payload)) { autoPushCloud(); loadSpace(G.getState().currentSpaceId, true); playTone(260, 0.08, 'sawtooth'); setStatus('Removed room'); } }
     else if (action === 'cloud_push') { await cloudVault.pushToFirestore(G.getSnapshotObject()); playTone(820, 0.09); }
     else if (action === 'spawn_webhook') { const wh = G.getActiveWebhook(); if (!wh) return setStatus('Create a webhook first'); const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); G.addProp(activeSpaceKey(), { type: 'webhook', whId: wh.id, name: wh.name, url: wh.url, method: wh.method, body: wh.body, color: wh.color, pos: [+(pos.x + dir.x * 1.45).toFixed(2), Math.max(1.25, +pos.y.toFixed(2)), +(pos.z + dir.z * 1.45).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) }); playTone(820, 0.09); rebuildEditsForSpace(); setStatus('Placed Hook: ' + wh.name); }
     else if (action === 'cycle_webhook') { const nx = G.cycleWebhook(); playTone(600, 0.06); setStatus('Active Hook: ' + (nx?.name || 'None')); }
@@ -331,7 +341,7 @@ async function handleAction(action, payload) {
     else if (action === 'delete_selected') { if (selectedItem) deleteEditableItem(selectedItem); else setStatus('Tap SELECT OBJ then an item'); }
     else if (action === 'move_selected') { if (!selectedItem) return setStatus('Select an item first'); const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); const isHook = selectedItem.label.startsWith('Hook:'), np = [+(pos.x + dir.x * 1.65).toFixed(2), isHook ? Math.max(1.25, +pos.y.toFixed(2)) : 0, +(pos.z + dir.z * 1.65).toFixed(2)], nr = +Math.atan2(-dir.x, -dir.z).toFixed(2); if (selectedItem.kind === 'prop') { G.updateProp(activeSpaceKey(), selectedItem.id, { pos: np, rotY: nr }); rebuildEditsForSpace(); } else if (selectedItem.kind === 'builtin') { G.setBuiltinTransform(activeSpaceKey(), selectedItem.id, { pos: np, rotY: nr }); loadSpace(G.getState().currentSpaceId, true); } else if (selectedItem.kind === 'holo') selectedItem.root.position.set(np[0], Math.max(1.2, pos.y), np[2]); playTone(680, 0.07); setStatus('Moved ' + selectedItem.label); }
     else if (action === 'rotate_selected') { if (!selectedItem) return setStatus('Select an item first'); if (selectedItem.kind === 'prop') { const c = G.getProps(activeSpaceKey()).find(p => p.id === selectedItem.id); if (c) { G.updateProp(activeSpaceKey(), c.id, { rotY: +((c.rotY || 0) + Math.PI / 4).toFixed(2) }); rebuildEditsForSpace(); } } else if (selectedItem.kind === 'builtin') { G.setBuiltinTransform(activeSpaceKey(), selectedItem.id, { rotY: +((selectedItem.root.rotation.y || 0) + Math.PI / 4).toFixed(2) }); loadSpace(G.getState().currentSpaceId, true); } else if (selectedItem.kind === 'holo') selectedItem.root.rotation.y += Math.PI / 4; playTone(620, 0.05); setStatus('Rotated 45 deg'); }
-    else if (action === 'undo_edit') { if (G.popUndo()) { loadSpace(G.getState().currentSpaceId, true); playTone(380, 0.08); setStatus('Undo! (' + G.getUndoCount() + ' left)'); } else { disposeGroup(measureGroup); measureStartPt = null; playTone(240, 0.08); setStatus('Nothing left to undo'); } }
+    else if (action === 'undo_edit') { if (G.popUndo()) { if (env?.isEdenBuildSpace) edenBuilder.rebuildAllPieces(); else loadSpace(G.getState().currentSpaceId, true); playTone(380, 0.08); setStatus('Undo! (' + G.getUndoCount() + ' left)'); } else { disposeGroup(measureGroup); measureStartPt = null; playTone(240, 0.08); setStatus('Nothing left to undo'); } }
     else if (action === 'scan_room') { if (!tabletSys.ui.passthrough) setPassthrough(true); tabletSys.ui.scanVisible = true; await roomScanner.triggerQuestCapture(renderer.xr.getSession()); setStatus(roomScanner.getSummary()); }
     else if (action === 'save_scan_room') { const buf = await roomScanner.exportGlbBuffer(), k = 'scan_' + Date.now().toString(36); await saveAssetBuffer(k, buf); let fid = ''; if (cloudVault.hasDriveToken()) { try { fid = await cloudVault.uploadGlbToDrive('quest_room_' + roomScanner.stats.floorSqFt + 'sf.glb', buf); } catch {} } const sc = G.addScan({ name: 'Quest Room ' + roomScanner.stats.floorSqFt + 'sf', category: 'room', dbKey: k, driveFileId: fid, sizeKb: Math.round(buf.byteLength / 1024) }); await autoPushCloud(); playTone(880, 0.14); setStatus('Saved -> ' + sc.name); }
     else if (action === 'export_scan_glb') { const buf = await roomScanner.exportGlbBuffer(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' })); a.download = 'quest-room-floorplan.glb'; a.click(); playTone(760, 0.1); }
@@ -436,7 +446,7 @@ for (let i = 0; i < 2; i++) {
 }
 
 function getVisibleUiPanels() {
-  const all = [...tabletSys.panels, zeroG.panelScreen];
+  const all = [...tabletSys.panels, zeroG.panelScreen, edenBuilder.panelScreen];
   return all.filter(p => { let c = p; while (c) { if (!c.visible) return false; c = c.parent; } return true; });
 }
 function getAllChalkboards() { const l = spawnedBoards.map(b => b.boardApi); if (!tabletSys.ui.passthrough && env) env.chalkboards.forEach(c => l.push(c)); return l; }
@@ -456,14 +466,20 @@ function onRaySelectStart(ctrl) {
     if (tabletSys.ui.activeTool === 'holo_grab') { if (holoLab.tryGrab(ctrl, raycaster)) { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); return; } }
     if (tabletSys.ui.activeTool === 'portal_gun') { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); firePortalGun(raycaster.ray); return; }
     const cbH = raycaster.intersectObjects(getAllChalkboards().map(b => b.mesh), false); if (cbH.length && cbH[0].uv) { zeroG.blockTriggerUntilRelease(side); const api = cbH[0].object.userData.boardApi; api.beginStroke(cbH[0].uv); ctrl.userData.drawingBoard = api; return; }
+    // Eden Wood & Stone Builder (Right trigger places/demolishes; buttons/doors still clickable in Pointer mode)
+    if (!tabletSys.ui.passthrough && env?.isEdenBuildSpace && edenBuilder.isActiveTool()) {
+      const bHit = raycaster.intersectObjects(getAllButtons().filter(b => !b.userData?.isEdenDoor), false);
+      if (bHit.length && bHit[0].object.userData.onActivate) { pulseHaptic(ctrl); bHit[0].object.userData.onActivate(); return; }
+      if (edenBuilder.tryActivate(raycaster, env)) { pulseHaptic(ctrl); return; }
+    }
     const bH = raycaster.intersectObjects(getAllButtons(), false); if (bH.length && bH[0].object.userData.onActivate) { zeroG.blockTriggerUntilRelease(side); pulseHaptic(ctrl); bH[0].object.userData.onActivate(); return; }
     if (tabletSys.ui.activeTool === 'sketch') { zeroG.blockTriggerUntilRelease(side); startAirSketch(raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.22), ctrl); return; }
     if (tabletSys.ui.activeTool === 'measure') { zeroG.blockTriggerUntilRelease(side); const sf = []; if (roomScanner.group.visible) sf.push(roomScanner.group); if (!tabletSys.ui.passthrough && env) env.floorMeshes.forEach(m => sf.push(m)); const sH = sf.length ? raycaster.intersectObjects(sf, true).filter(h => h.object.isMesh) : []; placeMeasurePoint(sH.length ? sH[0].point : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.35)); return; }
     if (!tabletSys.ui.passthrough && env?.isFreeRoamSpace) { if (zeroG.onSelectStart(ctrl)) { pulseHaptic(ctrl); return; } if (zeroG.powers.thrusters) return; }
     if (!tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false) {
-      const maxDist = env.isFreeRoamSpace ? 185 : 16;
+      const maxDist = env.isFreeRoamSpace ? 185 : (env.isEdenBuildSpace ? 45 : 16);
       const fH = raycaster.intersectObjects(env.floorMeshes, false);
-      if (fH.length && fH[0].distance > 1.2 && fH[0].distance < maxDist) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { playerRig.position.x = p.x; playerRig.position.z = p.z; if (env.isFreeRoamSpace) playerRig.position.y = p.y + G.getState().settings.seatedBoost * playerRig.scale.x; playTone(320, 0.05); } }
+      if (fH.length && fH[0].distance > 1.2 && fH[0].distance < maxDist) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { playerRig.position.x = p.x; playerRig.position.z = p.z; if (env.isFreeRoamSpace || env.isEdenBuildSpace) playerRig.position.y = p.y + G.getState().settings.seatedBoost * playerRig.scale.x; playTone(320, 0.05); } }
     }
   } catch (err) { setStatus('SEL ERR: ' + (err?.message || err)); }
 }
@@ -477,7 +493,12 @@ renderer.domElement.addEventListener('pointerdown', e => {
   const uH = raycaster.intersectObjects(visUi, false); if (uH.length && uH[0].uv) { uH[0].object.userData.handleUv(uH[0].uv); return; }
   if (tabletSys.ui.activeTool === 'pointer') { const cbH = raycaster.intersectObjects(getAllChalkboards().map(b => b.mesh), false); if (cbH.length && cbH[0].uv) { controls2d.enabled = false; mouseBoard = cbH[0].object.userData.boardApi; mouseBoard.beginStroke(cbH[0].uv); return; } }
 });
-renderer.domElement.addEventListener('pointermove', e => { if (!mouseBoard || renderer.xr.isPresenting) return; setPtr(e); raycaster.setFromCamera(ptr, camera); const h = raycaster.intersectObject(mouseBoard.mesh, false); if (h.length && h[0].uv) mouseBoard.moveStroke(h[0].uv); });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (renderer.xr.isPresenting) return;
+  setPtr(e); raycaster.setFromCamera(ptr, camera);
+  if (mouseBoard) { const h = raycaster.intersectObject(mouseBoard.mesh, false); if (h.length && h[0].uv) mouseBoard.moveStroke(h[0].uv); return; }
+  if (phoneMode && env?.isEdenBuildSpace) edenBuilder.update2D(raycaster, env);
+});
 renderer.domElement.addEventListener('pointerup', e => {
   if (mouseBoard) { mouseBoard.endStroke(); mouseBoard = null; controls2d.enabled = true; return; }
   if (renderer.xr.isPresenting || !env || !phoneMode) return;
@@ -486,6 +507,11 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (tabletSys.ui.activeTool === 'select' || tabletSys.ui.activeTool === 'delete') { trySelectOrDeleteRay(); return; }
   if (tabletSys.ui.activeTool === 'portal_gun') { firePortalGun(raycaster.ray); return; }
   if (tabletSys.ui.activeTool === 'measure') { const sH = raycaster.intersectObjects(env.floorMeshes, false); placeMeasurePoint(sH.length ? sH[0].point : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 2.0)); return; }
+  if (env.isEdenBuildSpace && edenBuilder.isActiveTool()) {
+    const bHit = raycaster.intersectObjects(getAllButtons().filter(b => !b.userData?.isEdenDoor), false);
+    if (bHit.length && bHit[0].object.userData.onActivate) { bHit[0].object.userData.onActivate(); return; }
+    if (edenBuilder.tryActivate(raycaster, env)) return;
+  }
   const bH = raycaster.intersectObjects(getAllButtons(), false); if (bH.length && bH[0].object.userData.onActivate) bH[0].object.userData.onActivate();
 });
 
@@ -498,12 +524,12 @@ async function launchXR(startInMR = false) {
     document.getElementById('launchScreen').classList.add('hidden'); document.getElementById('phoneBar').classList.add('hidden');
     session.addEventListener('end', () => {
       document.getElementById('launchScreen').classList.remove('hidden');
-      playerRig.position.y = 0; playerRig.scale.setScalar(1); portalGun.group.visible = false; tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); zeroG.hideAllVisuals(); setPassthrough(false);
+      playerRig.position.y = 0; playerRig.scale.setScalar(1); portalGun.group.visible = false; tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); zeroG.hideAllVisuals(); edenBuilder.hidePanel(); setPassthrough(false);
       if (pendingOpenAtlas) { pendingOpenAtlas = false; setTimeout(() => openAtlasModal('scans'), 180); }
       else if (pendingOpenWh) { pendingOpenWh = false; setTimeout(() => { renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); }, 180); }
       else if (pendingAppLaunch) { const p = pendingAppLaunch; pendingAppLaunch = null; setTimeout(() => { renderOfficeDockLists(); openInOfficeDock(p.name, p.url, !!p.embed); }, 180); }
     });
-    await renderer.xr.setSession(session); tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); skeletonHands.setScreenOpenVisual(false); skeletonHands.setPowersOpenVisual(false);
+    await renderer.xr.setSession(session); tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); edenBuilder.hidePanel(); skeletonHands.setScreenOpenVisual(false); skeletonHands.setPowersOpenVisual(false);
     syncAmbientHum(); setPassthrough(startInMR); syncPortalGunDisplay();
   } catch (err) { alert('XR Error: ' + err.message); }
 }
@@ -527,13 +553,18 @@ renderer.setAnimationLoop((now, frame) => {
     if (selectBox && selectedItem?.root) selectBox.update();
     let warpPower = 0; if (warpTimer > 0) { warpTimer -= dt; warpPower = Math.sin(Math.max(0, warpTimer / 3.1) * Math.PI); if (warpTimer <= 0 && pendingWarpDest) { const d = pendingWarpDest; pendingWarpDest = null; loadSpace(d, false); } }
     if (!tabletSys.ui.passthrough) env?.update(now, dt, warpPower, headW);
-    if (!renderer.xr.isPresenting) { controls2d.update(); portalGun.group.visible = false; reticle.visible = false; aimDot.visible = false; }
-    else {
+    if (!renderer.xr.isPresenting) {
+      controls2d.update(); portalGun.group.visible = false; reticle.visible = false; aimDot.visible = false;
+      if (env?.isEdenBuildSpace) edenBuilder.update({ now, dt, isXR: false, env });
+    } else {
       const session = renderer.xr.getSession();
       skeletonHands.update(session, grips, hands);
       if (now > portalCooldownUntil && activePortals.length) { for (const pm of activePortals) { if (Math.hypot(headW.x - pm.group.position.x, headW.z - pm.group.position.z) < 0.68 && Math.abs(headW.y - pm.group.position.y) < 1.35) { warpViaPortal(pm.portalData.destId); break; } } }
       if (!tabletSys.ui.passthrough && env?.isFreeRoamSpace) {
         zeroG.update({ now, dt, isXR: true, env, roomGroup, session, controllers, skeletonHands, raycaster, seatedBoost: G.getState().settings.seatedBoost });
+      }
+      if (!tabletSys.ui.passthrough && env?.isEdenBuildSpace) {
+        edenBuilder.update({ now, dt, isXR: true, env, session, controllers, raycaster, seatedBoost: G.getState().settings.seatedBoost });
       }
       if (session && env) {
         for (const src of session.inputSources) {
@@ -543,12 +574,12 @@ renderer.setAnimationLoop((now, frame) => {
           if (src.handedness === 'left') {
             const xP = !!(gp.buttons?.[4]?.pressed); if (xP && !xBtnLatched) handleAction('toggle_tablet'); xBtnLatched = xP;
             const yP = !!(gp.buttons?.[5]?.pressed); if (yP && !yBtnLatched) handleAction('undo_edit'); yBtnLatched = yP;
-            if (!env.isFreeRoamSpace && !tabletSys.ui.passthrough && (Math.abs(ax) > 0.18 || Math.abs(ay) > 0.18)) { camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 0.0001) fwd.normalize(); right.crossVectors(fwd, up).normalize(); const spd = 2.85 * dt, nx = playerRig.position.x + (fwd.x * -ay + right.x * ax) * spd, nz = playerRig.position.z + (fwd.z * -ay + right.z * ax) * spd; if (isWalkable(nx, nz)) { playerRig.position.x = nx; playerRig.position.z = nz; } }
+            if (!env.isFreeRoamSpace && !env.isEdenBuildSpace && !tabletSys.ui.passthrough && (Math.abs(ax) > 0.18 || Math.abs(ay) > 0.18)) { camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 0.0001) fwd.normalize(); right.crossVectors(fwd, up).normalize(); const spd = 2.85 * dt, nx = playerRig.position.x + (fwd.x * -ay + right.x * ax) * spd, nz = playerRig.position.z + (fwd.z * -ay + right.z * ax) * spd; if (isWalkable(nx, nz)) { playerRig.position.x = nx; playerRig.position.z = nz; } }
           }
           if (src.handedness === 'right') {
             const aP = !!(gp.buttons?.[4]?.pressed); if (aP && !aBtnLatched) handleAction('toggle_powers'); aBtnLatched = aP;
-            const bP = !!(gp.buttons?.[5]?.pressed); if (bP && !bBtnLatched) { if (env.isFreeRoamSpace) zeroG.fullStop(); else handleAction('next_dest'); } bBtnLatched = bP;
-            if (!tabletSys.ui.passthrough) { if (G.getState().settings.smoothTurn) { if (Math.abs(ax) > 0.25) playerRig.rotation.y -= ax * 1.85 * dt; } else { if (Math.abs(ax) > 0.70 && !snapLatched) { playerRig.rotation.y += ax > 0 ? -Math.PI / 6 : Math.PI / 6; snapLatched = true; } else if (Math.abs(ax) < 0.28) snapLatched = false; } if (!env.isFreeRoamSpace && Math.abs(ay) > 0.42) { const ny = Math.max(0, Math.min(0.8, playerRig.position.y - ay * 0.55 * dt)); playerRig.position.y = ny; G.setSetting('seatedBoost', +ny.toFixed(2)); } }
+            const bP = !!(gp.buttons?.[5]?.pressed); if (bP && !bBtnLatched) { if (env.isFreeRoamSpace) zeroG.fullStop(); else if (env.isEdenBuildSpace) edenBuilder.rotatePiece(); else handleAction('next_dest'); } bBtnLatched = bP;
+            if (!tabletSys.ui.passthrough) { if (G.getState().settings.smoothTurn) { if (Math.abs(ax) > 0.25) playerRig.rotation.y -= ax * 1.85 * dt; } else { if (Math.abs(ax) > 0.70 && !snapLatched) { playerRig.rotation.y += ax > 0 ? -Math.PI / 6 : Math.PI / 6; snapLatched = true; } else if (Math.abs(ax) < 0.28) snapLatched = false; } if (!env.isFreeRoamSpace && !env.isEdenBuildSpace && Math.abs(ay) > 0.42) { const ny = Math.max(0, Math.min(0.8, playerRig.position.y - ay * 0.55 * dt)); playerRig.position.y = ny; G.setSetting('seatedBoost', +ny.toFixed(2)); } }
           }
         }
       }
@@ -562,7 +593,7 @@ renderer.setAnimationLoop((now, frame) => {
       portalGun.group.visible = gunActive; if (gunActive && rCtrl) { rCtrl.getWorldPosition(anchorW); rCtrl.getWorldQuaternion(qTmp); portalGun.group.position.copy(anchorW); portalGun.group.quaternion.copy(qTmp); }
       if (tabletSys.ui.levelActive && rCtrl) { rCtrl.getWorldPosition(anchorW); levelGrp.position.copy(anchorW); levelGrp.position.y += 0.09; rCtrl.getWorldQuaternion(qTmp); levelGrp.quaternion.copy(qTmp); eulTmp.setFromQuaternion(qTmp, 'YXZ'); const rd = THREE.MathUtils.radToDeg(eulTmp.z); lvlBubble.position.x = THREE.MathUtils.clamp(-rd * 0.006, -0.15, 0.15); lvlBubble.material.color.setHex(Math.abs(rd) < 1.2 ? 0x22c55e : 0xf43f5e); levelGrp.visible = true; }
       let showRet = false, showDot = false; const cbM = getAllChalkboards().map(b => b.mesh), ab = skeletonHands.getArmButtonHit(), pb = skeletonHands.getPowersButtonHit();
-      const laserCol = tool === 'delete' ? 0xf43f5e : (tool === 'select' ? 0x38bdf8 : (tool === 'portal_gun' ? 0x4ade80 : (tool === 'holo_grab' ? 0x22d3ee : 0xfbbf24)));
+      const laserCol = env?.isEdenBuildSpace ? 0x4ade80 : (tool === 'delete' ? 0xf43f5e : (tool === 'select' ? 0x38bdf8 : (tool === 'portal_gun' ? 0x4ade80 : (tool === 'holo_grab' ? 0x22d3ee : 0xfbbf24))));
       controllers.forEach(c => {
         if (!c.userData.connected) { c.userData.line.visible = false; return; }
         const isHand = !!(c.userData.inputSource && c.userData.inputSource.hand), raised = !isHand || skeletonHands.isHandRaised(c.userData.side, headW.y);
@@ -576,7 +607,7 @@ renderer.setAnimationLoop((now, frame) => {
         if (visUi.length) { const uH = raycaster.intersectObjects(visUi, false); if (uH.length) { aimDot.position.copy(uH[0].point); aimDot.material.color.setHex(0x38bdf8); showDot = true; return; } }
         if (tool === 'select' || tool === 'delete') { const eH = raycaster.intersectObjects([editsGroup, portalsGroup, holoLab.group, roomGroup], true); const hit = eH.find(x => findEditableFromHit(x.object)); if (hit) { aimDot.position.copy(hit.point); aimDot.material.color.setHex(tool === 'delete' ? 0xf43f5e : 0x38bdf8); showDot = true; return; } }
         if (!gunActive && tool !== 'holo_grab' && cbM.length) { const cH = raycaster.intersectObjects(cbM, false); if (cH.length) { aimDot.position.copy(cH[0].point); aimDot.material.color.set(cH[0].object.userData.boardApi.getActiveColor()); showDot = true; return; } }
-        if (!gunActive && tool !== 'holo_grab' && !showRet && !tabletSys.ui.passthrough && env && !env.isFreeRoamSpace && G.getState().settings.floorTeleport !== false && raycaster.ray.direction.y > -0.58) { const fH = raycaster.intersectObjects(env.floorMeshes, false); if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { reticle.position.set(p.x, p.y + 0.04, p.z); showRet = true; } } }
+        if (!gunActive && tool !== 'holo_grab' && !showRet && !tabletSys.ui.passthrough && env && !env.isFreeRoamSpace && !env.isEdenBuildSpace && G.getState().settings.floorTeleport !== false && raycaster.ray.direction.y > -0.58) { const fH = raycaster.intersectObjects(env.floorMeshes, false); if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { reticle.position.set(p.x, p.y + 0.04, p.z); showRet = true; } } }
       });
       reticle.visible = showRet; aimDot.visible = showDot;
       hands.forEach(hand => {
