@@ -424,12 +424,15 @@ export function buildAsteroidHome({ scene, roomGroup, graph, tex, buildPoliceBox
     kiosk.add(b); interactables.push(b); pokeables.push(b);
   });
 
+  const sector = buildSectorShell({ roomGroup, floorMeshes, interactables, pokeables, rockMat, onAction });
   return {
     interactables, pokeables, floorMeshes, chalkboards,
     isFreeRoamSpace: true,
     spawn: new THREE.Vector3(0, 0, 21.5),
-    bounds: { minR: 0, maxR: 220 },
+    bounds: { minR: 0, maxR: 660 },
     update: (now, dt) => {
+      galaxy.update(now, dt);
+      sector.update(now, dt);
       anim.halos.forEach((h, i) => { h.rotation.z += dt * (i % 2 === 0 ? 0.16 : -0.12); });
       if (anim.shards) anim.shards.rotation.y += dt * 0.008;
       anim.beacons.forEach((b, i) => { b.rotation.y += dt * 0.85; b.scale.setScalar(1 + Math.sin(now * 0.003 + i) * 0.12); });
