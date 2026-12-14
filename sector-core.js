@@ -69,8 +69,9 @@ export function createShrinkButton({ parent, interactables, pokeables, pos, rotY
   return g;
 }
 
-export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeables, rockMat, onAction }) {
+export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound }) {
   const anim = { rings: [], belt: null };
+  const oasis = buildAlienOasis({ roomGroup, floorMeshes, interactables, pokeables, rockMat, tex, onAction, onSound });
 
   // 110 Drifting Grapple-Friendly Asteroid Belt Boulders across the 600m sector
   const bGeo = new THREE.DodecahedronGeometry(1, 0);
