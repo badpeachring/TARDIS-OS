@@ -100,7 +100,7 @@
     setCurrentSpace: (id) => { if (state.spaces.some(s => s.id === id)) { state.currentSpaceId = id; saveState(); } },
     setSelectedDest: (id) => { if (state.spaces.some(s => s.id === id)) { state.selectedDestId = id; saveState(); } },
     removeSpace: (id) => {
-      if (id === 'console_room') return false;
+      if (id === 'console_room' || id === 'asteroid_home') return false;
       const before = state.spaces.length;
       state.spaces = state.spaces.filter(s => s.id !== id);
       if (state.spaces.length === before) return false;
