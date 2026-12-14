@@ -46,6 +46,14 @@ const tabletSys = createTabletSystem({ graph: G, onAction: handleAction, onSound
 const roomScanner = createRoomScanner({ onStatus: setStatus }); playerRig.add(roomScanner.group);
 const holoLab = createHoloLab({ onStatus: setStatus, onSound: playTone }); scene.add(holoLab.group);
 const skeletonHands = createSkeletonHands({ playerRig, onToggleScreen: () => handleAction('toggle_tablet') });
+const cloudVault = createCloudVault({
+  onStatus: (m) => { setStatus(m); const el = document.getElementById('cloudLogOut'); if (el) el.textContent = m; },
+  onAuthUpdate: (info) => {
+    const pill = document.getElementById('cloudAuthPill');
+    if (pill) pill.textContent = info.signedIn ? ('Connected: ' + info.email + (info.hasDrive ? ' • 5TB Drive Ready' : ' • Tap Sign In for Drive')) : 'Status: Not signed in';
+  }
+});
+async function autoPushCloud() { if (cloudVault.isSignedIn()) { try { await cloudVault.pushToFirestore(G.getSnapshotObject()); } catch {} } }
 
 function setStatus(msg) {
   tabletSys.ui.measureText = String(msg).slice(0, 34);
