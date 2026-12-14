@@ -160,6 +160,10 @@ export function createZeroGSystem({ scene, playerRig, camera, onSound, onStatus 
     wallGrab.active = false;
     onSound?.(320, 0.08); onStatus?.('Air-Brake: 0.0 m/s');
   }
+  function disableAllPowers() {
+    Object.keys(powers).forEach(k => { powers[k] = false; });
+    clearGravOrb(); fullStop(); hideAllVisuals(); hidePowersPanel(); drawPowersPanel();
+  }
   function togglePower(key) {
     if (!(key in powers)) return;
     powers[key] = !powers[key];
