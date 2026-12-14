@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
 import { makePanelTex } from './textures.js?v=31';
 import { buildWebToolsRoom } from './web-tools-room.js?v=52';
