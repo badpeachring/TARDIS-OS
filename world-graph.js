@@ -25,6 +25,7 @@
       spaces: [
         { id: 'asteroid_home', name: 'Asteroid Citadel', type: 'asteroid_home', color: '#38bdf8' },
         { id: 'console_room', name: 'Capaldi Console Room', type: 'tardis', color: '#f59e0b' },
+        { id: 'eden', name: 'Eden Meadow', type: 'eden', color: '#4ade80' },
         { id: 'web_tools', name: 'Web Tools Loft', type: 'web_tools', color: '#f472b6' },
         { id: 'pine_park', name: 'Starlight Pine Park', type: 'park', color: '#34d399' },
         { id: 'observatory', name: 'Orbital Observatory', type: 'space', color: '#38bdf8' }
