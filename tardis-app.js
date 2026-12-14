@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProceduralTextures, makePanelTex } from './textures.js?v=31';
-import { buildSpaceEnvironment } from './environments.js?v=55';
+import { buildSpaceEnvironment } from './environments.js?v=57';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
 import { createTabletSystem } from './tablet-os.js?v=56';
 import { createPortalGunModel, createPortalMesh, playPortalSound } from './portal-gun.js?v=41';
@@ -26,17 +26,16 @@ renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); do
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0806);
 const mrLight = new THREE.HemisphereLight(0xfffbeb, 0x334155, 1.35); mrLight.visible = false; scene.add(mrLight);
 const mrDir = new THREE.DirectionalLight(0xffffff, 1.1); mrDir.position.set(2, 5, 3); mrDir.visible = false; scene.add(mrDir);
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 140); camera.position.set(0, 1.75, 4.2);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 140); camera.position.set(0, 1.85, 4.4);
 const playerRig = new THREE.Group(); playerRig.add(camera); scene.add(playerRig);
-const controls2d = new OrbitControls(camera, renderer.domElement); controls2d.target.set(0, 1.5, 0); controls2d.enableDamping = true;
+const controls2d = new OrbitControls(camera, renderer.domElement); controls2d.target.set(0, 1.4, 0); controls2d.enableDamping = true;
 
 const roomGroup = new THREE.Group(), loftGroup = new THREE.Group(), worldModelGroup = new THREE.Group(), editsGroup = new THREE.Group(), portalsGroup = new THREE.Group(), measureGroup = new THREE.Group();
 scene.add(roomGroup, loftGroup, worldModelGroup, editsGroup, portalsGroup, measureGroup);
 
 let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false;
 let spawnedBoards = [], webhookButtons = [], activePortals = [], measureStartPt = null, liveSketchPts = null, liveSketchLine = null, sketchCtrl = null, portalCooldownUntil = 0;
-let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0;
-let selectedItem = null, selectBox = null;
+let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0, selectedItem = null, selectBox = null, phoneMode = false;
 
 const levelGrp = new THREE.Group(); levelGrp.visible = false;
 levelGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.5 })));
@@ -47,7 +46,16 @@ const roomScanner = createRoomScanner({ onStatus: setStatus }); playerRig.add(ro
 const holoLab = createHoloLab({ onStatus: setStatus, onSound: playTone }); scene.add(holoLab.group);
 const skeletonHands = createSkeletonHands({ playerRig, onToggleScreen: () => handleAction('toggle_tablet') });
 
-function setStatus(msg) { tabletSys.ui.measureText = String(msg).slice(0, 34); tabletSys.ui.scanSummary = roomScanner.getSummary(); tabletSys.ui.holoSummary = holoLab.getInspectedName(); const a = holoLab.getActive(); tabletSys.ui.explodePct = a ? Math.round(a.explodeTarget * 100) : 0; tabletSys.redrawAll(); }
+function setStatus(msg) {
+  tabletSys.ui.measureText = String(msg).slice(0, 34);
+  tabletSys.ui.scanSummary = roomScanner.getSummary();
+  tabletSys.ui.holoSummary = holoLab.getInspectedName();
+  const a = holoLab.getActive(); tabletSys.ui.explodePct = a ? Math.round(a.explodeTarget * 100) : 0;
+  tabletSys.redrawAll();
+  const ps = document.getElementById('phoneStatus'), pt = document.getElementById('phoneToolPill');
+  if (ps) ps.textContent = String(msg).slice(0, 44);
+  if (pt) pt.textContent = tabletSys.ui.activeTool.toUpperCase();
+}
 function activeSpaceKey() { return tabletSys.ui.passthrough ? 'passthrough_mr' : G.getState().currentSpaceId; }
 function getHeadPose() { const pos = new THREE.Vector3(), dir = new THREE.Vector3(); camera.getWorldPosition(pos); camera.getWorldDirection(dir); return { pos, dir }; }
 function getSpawnPointAhead(dist = 0.85) { const { pos, dir } = getHeadPose(); return pos.clone().addScaledVector(dir, dist); }
@@ -58,18 +66,24 @@ function isWalkable(x, z) {
 }
 function syncPortalGunDisplay() { const t = tabletSys.ui.activeTool, show = t === 'portal_gun' || t === 'portal_erase'; portalGun.group.visible = show && renderer.xr.isPresenting; if (show) portalGun.setMode(t, G.getSpace(G.getState().selectedDestId).name); }
 
-// === SELECTION HIGHLIGHT HELPER ===
+// === UNIVERSAL SELECT, MOVE, ROTATE & DELETE (SPAWNED + BUILT-IN FURNITURE + HOLOGRAMS!) ===
 function clearSelection() {
   if (selectBox) { scene.remove(selectBox); selectBox.geometry?.dispose(); selectBox.material?.dispose(); selectBox = null; }
   selectedItem = null; tabletSys.ui.selectedLabel = 'None'; tabletSys.redrawAll();
 }
 function setSelection(item) {
   clearSelection(); if (!item || !item.root) return;
-  selectedItem = item;
-  selectBox = new THREE.BoxHelper(item.root, 0x38bdf8);
-  scene.add(selectBox);
-  tabletSys.ui.selectedLabel = item.label || 'Object';
-  playTone(720, 0.05); setStatus('Selected: ' + tabletSys.ui.selectedLabel);
+  selectedItem = item; selectBox = new THREE.BoxHelper(item.root, 0x38bdf8); scene.add(selectBox);
+  tabletSys.ui.selectedLabel = item.label || 'Object'; playTone(720, 0.05); setStatus('Selected: ' + tabletSys.ui.selectedLabel);
+}
+function findEditableFromHit(obj) {
+  let cur = obj;
+  while (cur) {
+    if (cur.userData?.editItem) return cur.userData.editItem;
+    if (cur.userData?.holoAsm) { const a = cur.userData.holoAsm; return { kind: 'holo', id: a.id, label: a.name, root: a.root, asm: a }; }
+    cur = cur.parent;
+  }
+  return null;
 }
 function deleteEditableItem(item) {
   if (!item) return false;
@@ -77,16 +91,26 @@ function deleteEditableItem(item) {
   if (item.kind === 'prop') { G.removeProp(k, item.id); rebuildEditsForSpace(); }
   else if (item.kind === 'sketch') { G.removeSketch(k, item.id); rebuildEditsForSpace(); }
   else if (item.kind === 'portal') { G.removePortal(k, item.id); ensureAudio(); playPortalSound(audioCtx, true); rebuildPortalsForSpace(); }
+  else if (item.kind === 'builtin') { G.hideBuiltin(k, item.id); loadSpace(G.getState().currentSpaceId, true); }
+  else if (item.kind === 'holo') { holoLab.deleteActive(); }
   clearSelection(); playTone(260, 0.09, 'sawtooth'); setStatus('Deleted ' + item.label + ' (Undo ready)');
   return true;
 }
-function findEditableFromHit(obj) {
-  let cur = obj;
-  while (cur) { if (cur.userData?.editItem) return cur.userData.editItem; cur = cur.parent; }
-  return null;
+function trySelectOrDeleteRay(ray) {
+  const hits = raycaster.intersectObjects([editsGroup, portalsGroup, holoLab.group, roomGroup], true);
+  for (const h of hits) {
+    const item = findEditableFromHit(h.object);
+    if (item) {
+      if (tabletSys.ui.activeTool === 'delete') deleteEditableItem(item);
+      else setSelection(item);
+      return true;
+    }
+  }
+  if (tabletSys.ui.activeTool === 'select') clearSelection();
+  return false;
 }
 
-// === WORKING HTTP WEBHOOK EXECUTOR (WITH CORS FALLBACK) ===
+// === WORKING HTTP WEBHOOK EXECUTOR ===
 async function fireWebhook(wh, onUpdate) {
   if (!wh || !wh.url) return onUpdate?.('NO URL', '#f43f5e');
   onUpdate?.('SENDING...', '#fbbf24');
@@ -97,23 +121,33 @@ async function fireWebhook(wh, onUpdate) {
   }
   try {
     const res = await fetch(wh.url, opts);
-    const txt = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim();
+    const txt = (await res.text().catch(() => '')).split('\n').join(' ').trim();
     playTone(res.ok ? 860 : 300, 0.1);
     onUpdate?.((res.ok ? 'OK ' : 'ERR ') + res.status + (txt ? ': ' + txt.slice(0, 14) : ''), res.ok ? '#4ade80' : '#f43f5e');
   } catch {
-    // Fallback for webhooks without CORS headers (Discord, IFTTT, Apps Script, ESP32)
     try {
       await fetch(wh.url, { method: opts.method, mode: 'no-cors', body: opts.body });
-      playTone(760, 0.09);
-      onUpdate?.('SENT (NO-CORS)', '#38bdf8');
-    } catch {
-      playTone(220, 0.14, 'sawtooth');
-      onUpdate?.('NET ERROR', '#f43f5e');
-    }
+      playTone(760, 0.09); onUpdate?.('SENT (NO-CORS)', '#38bdf8');
+    } catch { playTone(220, 0.14, 'sawtooth'); onUpdate?.('NET ERROR', '#f43f5e'); }
   }
 }
 
-// === 2D WEBHOOK MANAGER MODAL ===
+// === STUDIO DRAWER, WEBHOOK MODAL & PHONE 2D MODE ===
+function setPhoneMode(on) {
+  phoneMode = on;
+  document.getElementById('launchScreen').classList.toggle('hidden', on);
+  document.getElementById('phoneBar').classList.toggle('hidden', !on);
+  if (!on) tabletSys.hideMainScreen();
+  setStatus(on ? 'Phone Mode Ready • Tap Master Screen' : 'Capaldi Console Room');
+}
+document.getElementById('phoneTestBtn').onclick = () => { ensureAudio(); setPhoneMode(true); };
+document.getElementById('phoneExitBtn').onclick = () => setPhoneMode(false);
+document.getElementById('phoneMenuBtn').onclick = () => handleAction('toggle_tablet');
+document.getElementById('phoneUndoBtn').onclick = () => handleAction('undo_edit');
+document.getElementById('phoneStudioBtn').onclick = () => document.getElementById('studioDrawer').classList.remove('hidden');
+document.getElementById('studioDrawerBtn').onclick = () => document.getElementById('studioDrawer').classList.remove('hidden');
+document.getElementById('studioCloseBtn').onclick = () => document.getElementById('studioDrawer').classList.add('hidden');
+
 function renderWebhookModal() {
   const list = document.getElementById('whList'); if (!list) return;
   list.innerHTML = '';
@@ -127,25 +161,23 @@ function renderWebhookModal() {
     const testB = document.createElement('button'); testB.type = 'button'; testB.className = 'px-2 py-1 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 font-bold'; testB.textContent = 'Test';
     testB.onclick = () => fireWebhook(wh, (msg) => { document.getElementById('whStatusOut').textContent = wh.name + ' -> ' + msg; });
     const dropB = document.createElement('button'); dropB.type = 'button'; dropB.className = 'px-2 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-bold'; dropB.textContent = 'Drop in Room';
-    dropB.onclick = () => { G.setActiveWebhook(wh.id); handleAction('spawn_webhook'); document.getElementById('whStatusOut').textContent = 'Dropped ' + wh.name + ' in ' + activeSpaceKey() + '!'; renderWebhookModal(); };
+    dropB.onclick = () => { G.setActiveWebhook(wh.id); handleAction('spawn_webhook'); document.getElementById('whStatusOut').textContent = 'Dropped ' + wh.name + '!'; renderWebhookModal(); };
     const delB = document.createElement('button'); delB.type = 'button'; delB.className = 'px-2 py-1 rounded-lg bg-rose-950 border border-rose-500/50 text-rose-300 font-bold'; delB.textContent = 'X';
     delB.onclick = () => { G.removeWebhook(wh.id); renderWebhookModal(); tabletSys.redrawAll(); };
     acts.append(testB, dropB, delB); card.append(info, acts); list.appendChild(card);
   });
 }
-document.getElementById('webhookModalBtn').onclick = () => { renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); };
+document.getElementById('webhookModalBtn').onclick = () => { document.getElementById('studioDrawer').classList.add('hidden'); renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); };
 document.getElementById('whCloseBtn').onclick = () => document.getElementById('webhookModal').classList.add('hidden');
 document.getElementById('whSaveBtn').onclick = () => {
   const name = document.getElementById('whNameIn').value.trim(), url = document.getElementById('whUrlIn').value.trim();
   const method = document.getElementById('whMethodIn').value, body = document.getElementById('whBodyIn').value.trim();
-  if (!name || !url) return alert('Enter both a Webhook Label and URL.');
+  if (!name || !url) return alert('Enter both Label and URL.');
   G.addWebhook({ name, url, method, body });
   document.getElementById('whNameIn').value = ''; document.getElementById('whUrlIn').value = ''; document.getElementById('whBodyIn').value = '';
-  document.getElementById('whStatusOut').textContent = 'Saved ' + name + '! Tap Drop in Room or + WEBHOOK in VR.';
-  renderWebhookModal(); tabletSys.redrawAll();
+  document.getElementById('whStatusOut').textContent = 'Saved ' + name + '!'; renderWebhookModal(); tabletSys.redrawAll();
 };
 
-// === OFFICE APP DOCK ===
 function renderOfficeDockLists() {
   const aEl = document.getElementById('dockAppsList'), sEl = document.getElementById('dockSitesList'); if (!aEl || !sEl) return;
   aEl.innerHTML = '';
@@ -154,10 +186,10 @@ function renderOfficeDockLists() {
   G.getBookmarks().forEach(bm => { const r = document.createElement('div'); r.className = 'flex gap-1.5'; const b = document.createElement('button'); b.type = 'button'; b.className = 'flex-1 p-2 rounded-xl bg-slate-900 border border-amber-400/35 text-amber-100 text-xs font-bold text-left truncate'; b.textContent = bm.name + (bm.embed ? ' (Live)' : ' (Tab)'); b.onclick = () => openInOfficeDock(bm.name, bm.url, bm.embed); const d = document.createElement('button'); d.type = 'button'; d.className = 'px-2.5 rounded-xl bg-rose-950 border border-rose-500/40 text-rose-300 text-xs font-bold'; d.textContent = 'X'; d.onclick = () => { G.removeBookmark(bm.id); renderOfficeDockLists(); }; r.append(b, d); sEl.appendChild(r); });
 }
 function openInOfficeDock(name, url, embed) { currentDockUrl = url; document.getElementById('dockActiveTitle').textContent = name + ' • ' + url; if (embed) { document.getElementById('officeDock').classList.remove('hidden'); document.getElementById('dockFrame').src = url; } else window.open(url, '_blank', 'noopener'); }
-document.getElementById('officeDockBtn').onclick = () => { renderOfficeDockLists(); document.getElementById('officeDock').classList.remove('hidden'); };
+document.getElementById('officeDockBtn').onclick = () => { document.getElementById('studioDrawer').classList.add('hidden'); renderOfficeDockLists(); document.getElementById('officeDock').classList.remove('hidden'); };
 document.getElementById('dockCloseBtn').onclick = () => document.getElementById('officeDock').classList.add('hidden');
 document.getElementById('dockPopoutBtn').onclick = () => { if (currentDockUrl) window.open(currentDockUrl, '_blank', 'noopener'); };
-document.getElementById('webToolsBtn2d').onclick = () => handleAction('warp_direct', 'web_tools');
+document.getElementById('webToolsBtn2d').onclick = () => { document.getElementById('studioDrawer').classList.add('hidden'); setPhoneMode(true); handleAction('warp_direct', 'web_tools'); };
 document.getElementById('addSiteBtn').onclick = () => { const n = document.getElementById('newSiteName').value.trim(), u = document.getElementById('newSiteUrl').value.trim(); if (!n || !u) return alert('Enter label and URL.'); G.addBookmark(n, u); document.getElementById('newSiteName').value = ''; document.getElementById('newSiteUrl').value = ''; renderOfficeDockLists(); tabletSys.redrawAll(); };
 
 // === INDEXEDDB 3D LOADER + HOLOGRAM TABLE ===
@@ -175,9 +207,9 @@ async function mountTableMapDiorama(targetGrp, choice) {
 }
 async function mountImportedWorld(sp) { disposeGroup(worldModelGroup); if (sp.type !== 'glb_world' || !sp.dbKey) return; const buf = await readAssetBuffer(sp.dbKey); if (!buf) return setStatus('World missing'); gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z); worldModelGroup.add(m); syncModelVisibility(); setStatus(sp.name + ' Ready!'); }, () => setStatus('GLB ERR')); }
 function syncModelVisibility() { const inMR = tabletSys.ui.passthrough, cur = G.getSpace(G.getState().currentSpaceId); loftGroup.visible = false; worldModelGroup.visible = !inMR && cur.type === 'glb_world'; }
-document.getElementById('loftFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(); await saveAssetBuffer('loft_glb', b); loadSpace(G.getState().currentSpaceId, true); setStatus('Loft on Holo Table!'); e.target.value = ''; });
-document.getElementById('worldFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(), k = 'glb_' + Date.now().toString(36); await saveAssetBuffer(k, b); const sp = G.addImportedWorld(f.name, k); loadSpace(sp.id, false); e.target.value = ''; });
-document.getElementById('holoFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; holoLab.spawnGlbHologram(await f.arrayBuffer(), f.name, getSpawnPointAhead(1.0)); tabletSys.ui.activeTool = 'holo_grab'; tabletSys.redrawAll(); e.target.value = ''; });
+document.getElementById('loftFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(); await saveAssetBuffer('loft_glb', b); document.getElementById('studioDrawer').classList.add('hidden'); loadSpace(G.getState().currentSpaceId, true); setStatus('Loft loaded on Holo Table!'); e.target.value = ''; });
+document.getElementById('worldFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(), k = 'glb_' + Date.now().toString(36); await saveAssetBuffer(k, b); document.getElementById('studioDrawer').classList.add('hidden'); const sp = G.addImportedWorld(f.name, k); loadSpace(sp.id, false); e.target.value = ''; });
+document.getElementById('holoFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; document.getElementById('studioDrawer').classList.add('hidden'); holoLab.spawnGlbHologram(await f.arrayBuffer(), f.name, getSpawnPointAhead(1.0)); tabletSys.ui.activeTool = 'holo_grab'; tabletSys.redrawAll(); e.target.value = ''; });
 
 function rebuildPortalsForSpace() {
   disposeGroup(portalsGroup); activePortals = []; const k = activeSpaceKey();
@@ -234,19 +266,9 @@ function rebuildEditsForSpace() {
       const wg = new THREE.Group();
       const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.46, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.75, roughness: 0.35 }));
       const faceMat = new THREE.MeshBasicMaterial({ map: makePanelTex(wh.name.toUpperCase(), 'TAP TO FIRE [' + wh.method + ']', wh.color || '#4ade80', '#06150e'), side: THREE.DoubleSide });
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.38), faceMat);
-      face.position.z = 0.035;
-      face.userData = {
-        isButton: true,
-        onActivate: () => fireWebhook(wh, (statusTxt, col) => {
-          faceMat.map?.dispose();
-          faceMat.map = makePanelTex(wh.name.toUpperCase(), statusTxt, col || '#4ade80', '#06150e');
-          faceMat.needsUpdate = true;
-          setStatus(wh.name + ': ' + statusTxt);
-        })
-      };
-      wg.add(bezel, face);
-      wg.position.set(pr.pos[0], pr.pos[1], pr.pos[2]); wg.rotation.y = pr.rotY || 0;
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.38), faceMat); face.position.z = 0.035;
+      face.userData = { isButton: true, onActivate: () => fireWebhook(wh, (stTxt, col) => { faceMat.map?.dispose(); faceMat.map = makePanelTex(wh.name.toUpperCase(), stTxt, col || '#4ade80', '#06150e'); faceMat.needsUpdate = true; setStatus(wh.name + ': ' + stTxt); }) };
+      wg.add(bezel, face); wg.position.set(pr.pos[0], pr.pos[1], pr.pos[2]); wg.rotation.y = pr.rotY || 0;
       wg.userData.editItem = { kind: 'prop', id: pr.id, label: 'Hook: ' + wh.name, root: wg };
       editsGroup.add(wg); webhookButtons.push(face);
     }
@@ -282,30 +304,32 @@ async function handleAction(action, payload) {
       const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize();
       G.addProp(activeSpaceKey(), { type: 'webhook', whId: wh.id, name: wh.name, url: wh.url, method: wh.method, body: wh.body, color: wh.color, pos: [+(pos.x + dir.x * 1.45).toFixed(2), Math.max(1.25, +pos.y.toFixed(2)), +(pos.z + dir.z * 1.45).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) });
       playTone(820, 0.09); rebuildEditsForSpace(); setStatus('Placed Hook: ' + wh.name);
-    } else if (action === 'cycle_webhook') {
-      const nx = G.cycleWebhook(); playTone(600, 0.06); setStatus('Active Hook: ' + (nx?.name || 'None'));
-    } else if (action === 'open_webhooks_2d') {
-      if (!renderer.xr.isPresenting) { renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); }
-      else { pendingOpenWh = true; renderer.xr.getSession()?.end().catch(() => {}); }
-    } else if (action === 'delete_selected') {
-      if (selectedItem) deleteEditableItem(selectedItem); else setStatus('Select an item first');
-    } else if (action === 'move_selected') {
-      if (!selectedItem || selectedItem.kind !== 'prop') return setStatus('Select a Board/Desk/Hook');
+    } else if (action === 'cycle_webhook') { const nx = G.cycleWebhook(); playTone(600, 0.06); setStatus('Active Hook: ' + (nx?.name || 'None')); }
+    else if (action === 'open_webhooks_2d') { if (!renderer.xr.isPresenting) { renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); } else { pendingOpenWh = true; renderer.xr.getSession()?.end().catch(() => {}); } }
+    else if (action === 'delete_selected') { if (selectedItem) deleteEditableItem(selectedItem); else setStatus('Tap SELECT OBJ then an item'); }
+    else if (action === 'move_selected') {
+      if (!selectedItem) return setStatus('Select an item first');
       const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize();
       const isHook = selectedItem.label.startsWith('Hook:');
-      G.updateProp(activeSpaceKey(), selectedItem.id, { pos: [+(pos.x + dir.x * 1.6).toFixed(2), isHook ? Math.max(1.25, +pos.y.toFixed(2)) : 0, +(pos.z + dir.z * 1.6).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) });
-      playTone(680, 0.07); rebuildEditsForSpace(); setStatus('Moved item!');
+      const np = [+(pos.x + dir.x * 1.65).toFixed(2), isHook ? Math.max(1.25, +pos.y.toFixed(2)) : 0, +(pos.z + dir.z * 1.65).toFixed(2)];
+      const nr = +Math.atan2(-dir.x, -dir.z).toFixed(2);
+      if (selectedItem.kind === 'prop') { G.updateProp(activeSpaceKey(), selectedItem.id, { pos: np, rotY: nr }); rebuildEditsForSpace(); }
+      else if (selectedItem.kind === 'builtin') { G.setBuiltinTransform(activeSpaceKey(), selectedItem.id, { pos: np, rotY: nr }); loadSpace(G.getState().currentSpaceId, true); }
+      else if (selectedItem.kind === 'holo') { selectedItem.root.position.set(np[0], Math.max(1.2, pos.y), np[2]); }
+      playTone(680, 0.07); setStatus('Moved ' + selectedItem.label);
     } else if (action === 'rotate_selected') {
-      if (!selectedItem || selectedItem.kind !== 'prop') return setStatus('Select a Board/Desk/Hook');
-      const cur = G.getProps(activeSpaceKey()).find(p => p.id === selectedItem.id);
-      if (cur) { G.updateProp(activeSpaceKey(), cur.id, { rotY: +((cur.rotY || 0) + Math.PI / 4).toFixed(2) }); playTone(620, 0.05); rebuildEditsForSpace(); setStatus('Rotated 45 deg'); }
+      if (!selectedItem) return setStatus('Select an item first');
+      if (selectedItem.kind === 'prop') { const c = G.getProps(activeSpaceKey()).find(p => p.id === selectedItem.id); if (c) { G.updateProp(activeSpaceKey(), c.id, { rotY: +((c.rotY || 0) + Math.PI / 4).toFixed(2) }); rebuildEditsForSpace(); } }
+      else if (selectedItem.kind === 'builtin') { const curY = selectedItem.root.rotation.y || 0; G.setBuiltinTransform(activeSpaceKey(), selectedItem.id, { rotY: +(curY + Math.PI / 4).toFixed(2) }); loadSpace(G.getState().currentSpaceId, true); }
+      else if (selectedItem.kind === 'holo') { selectedItem.root.rotation.y += Math.PI / 4; }
+      playTone(620, 0.05); setStatus('Rotated 45 deg');
     } else if (action === 'undo_edit') {
-      if (G.popUndo()) { rebuildEditsForSpace(); rebuildPortalsForSpace(); playTone(380, 0.08); setStatus('Undo! (' + G.getUndoCount() + ' left)'); }
+      if (G.popUndo()) { loadSpace(G.getState().currentSpaceId, true); playTone(380, 0.08); setStatus('Undo! (' + G.getUndoCount() + ' left)'); }
       else { disposeGroup(measureGroup); measureStartPt = null; playTone(240, 0.08); setStatus('Nothing left to undo'); }
     } else if (action === 'scan_room') { if (!tabletSys.ui.passthrough) setPassthrough(true); tabletSys.ui.scanVisible = true; await roomScanner.triggerQuestCapture(renderer.xr.getSession()); setStatus(roomScanner.getSummary()); }
     else if (action === 'save_scan_room') { const buf = await roomScanner.exportGlbBuffer(), k = 'scan_' + Date.now().toString(36); await saveAssetBuffer(k, buf); const sp = G.addImportedWorld('Scanned Room ' + roomScanner.stats.floorSqFt + 'sf', k); playTone(880, 0.14); setStatus('Saved -> ' + sp.name); }
     else if (action === 'export_scan_glb') { const buf = await roomScanner.exportGlbBuffer(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' })); a.download = 'quest-room-floorplan.glb'; a.click(); playTone(760, 0.1); }
-    else if (action === 'spawn_watch') { holoLab.spawnBuiltInWatch(getSpawnPointAhead(0.75)); tabletSys.ui.activeTool = 'holo_grab'; syncPortalGunDisplay(); setStatus('14-Part Watch Ready!'); }
+    else if (action === 'spawn_watch') { holoLab.spawnBuiltInWatch(getSpawnPointAhead(0.85)); tabletSys.ui.activeTool = 'holo_grab'; syncPortalGunDisplay(); setStatus('14-Part Watch Ready!'); }
     else if (action === 'holo_clone') { holoLab.cloneActive(); setStatus('Cloned!'); }
     else if (action === 'holo_explode') { holoLab.adjustExplode(payload); setStatus('Explode Updated'); }
     else if (action === 'holo_xray') { holoLab.toggleXray(); setStatus('X-Ray Toggled'); }
@@ -332,7 +356,7 @@ async function handleAction(action, payload) {
     else if (action === 'toggle_passthrough') { playTone(620, 0.08); setPassthrough(!tabletSys.ui.passthrough); }
     else if (action === 'toggle_wall') { playTone(540, 0.06); if (tabletSys.wallGroup.visible) { tabletSys.wallGroup.visible = false; tabletSys.ui.wallVisible = false; tabletSys.redrawAll(); } else { const { pos, dir } = getHeadPose(); tabletSys.summonWall(pos, dir); } }
     else if (action === 'summon_wall') { playTone(580, 0.06); const { pos, dir } = getHeadPose(); tabletSys.summonWall(pos, dir); }
-    else if (action === 'set_tool') { tabletSys.ui.activeTool = payload; measureStartPt = null; playTone(payload === 'delete' ? 320 : 620, 0.07); syncPortalGunDisplay(); tabletSys.redrawAll(); }
+    else if (action === 'set_tool') { tabletSys.ui.activeTool = payload; measureStartPt = null; playTone(payload === 'delete' ? 320 : 620, 0.07); syncPortalGunDisplay(); setStatus('Tool: ' + payload.toUpperCase()); }
     else if (action === 'cycle_sketch_color') { tabletSys.ui.sketchColorIdx = (tabletSys.ui.sketchColorIdx + 1) % tabletSys.SKETCH_COLORS.length; playTone(640, 0.05); tabletSys.redrawAll(); }
     else if (action === 'toggle_level') { tabletSys.ui.levelActive = !tabletSys.ui.levelActive; levelGrp.visible = tabletSys.ui.levelActive; playTone(560, 0.06); tabletSys.redrawAll(); }
     else if (action === 'spawn_board' || action === 'spawn_desk') { const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); G.addProp(activeSpaceKey(), { type: action === 'spawn_board' ? 'board' : 'desk', pos: [+(pos.x + dir.x * 1.8).toFixed(2), 0, +(pos.z + dir.z * 1.8).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) }); playTone(760, 0.09); rebuildEditsForSpace(); setStatus('Spawned ' + (action === 'spawn_board' ? 'Chalkboard' : 'Workbench')); }
@@ -351,8 +375,7 @@ function finishAirSketch() { if (!liveSketchPts) return; scene.remove(liveSketch
 const raycaster = new THREE.Raycaster(), tempMat = new THREE.Matrix4(), controllers = [], grips = [], hands = [];
 for (let i = 0; i < 2; i++) {
   const ctrl = renderer.xr.getController(i), lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 });
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -5)]), lineMat);
-  ctrl.add(line);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -5)]), lineMat); ctrl.add(line);
   ctrl.userData = { side: i === 0 ? 'left' : 'right', connected: false, inputSource: null, line, lineMat, drawingBoard: null };
   ctrl.addEventListener('connected', e => { ctrl.userData.connected = true; ctrl.userData.inputSource = e.data; if (e.data?.handedness) ctrl.userData.side = e.data.handedness; });
   ctrl.addEventListener('disconnected', () => { ctrl.userData.connected = false; ctrl.userData.inputSource = null; });
@@ -382,16 +405,7 @@ function onRaySelectStart(ctrl) {
     if (side !== 'left') { const ab = skeletonHands.getArmButtonHit(); ab.forEach(b => b.updateMatrixWorld(true)); const ah = ab.length ? raycaster.intersectObjects(ab, false) : []; if (ah.length && ah[0].object.userData.onActivate) { pulseHaptic(ctrl); ah[0].object.userData.onActivate(); return; } }
     const visUi = getVisibleUiPanels(); visUi.forEach(p => p.updateMatrixWorld(true));
     const uH = raycaster.intersectObjects(visUi, false); if (uH.length && uH[0].uv) { pulseHaptic(ctrl); uH[0].object.userData.handleUv(uH[0].uv); return; }
-    // SELECT or DELETE MODE: target ANY placed prop, webhook, chalkboard, sketch, or portal!
-    if (tabletSys.ui.activeTool === 'select' || tabletSys.ui.activeTool === 'delete') {
-      const eHits = raycaster.intersectObjects([editsGroup, portalsGroup], true);
-      if (eHits.length) {
-        const item = findEditableFromHit(eHits[0].object);
-        if (item) { pulseHaptic(ctrl); if (tabletSys.ui.activeTool === 'delete') deleteEditableItem(item); else setSelection(item); return; }
-      }
-      if (tabletSys.ui.activeTool === 'select') clearSelection();
-      return;
-    }
+    if (tabletSys.ui.activeTool === 'select' || tabletSys.ui.activeTool === 'delete') { if (trySelectOrDeleteRay(raycaster.ray)) pulseHaptic(ctrl); return; }
     if (tabletSys.ui.activeTool === 'holo_grab') { if (holoLab.tryGrab(ctrl, raycaster)) { pulseHaptic(ctrl); return; } }
     if (tabletSys.ui.activeTool === 'portal_gun') { pulseHaptic(ctrl); firePortalGun(raycaster.ray); return; }
     const cbH = raycaster.intersectObjects(getAllChalkboards().map(b => b.mesh), false); if (cbH.length && cbH[0].uv) { const api = cbH[0].object.userData.boardApi; api.beginStroke(cbH[0].uv); ctrl.userData.drawingBoard = api; return; }
@@ -405,21 +419,43 @@ function onRaySelectStart(ctrl) {
   } catch (err) { setStatus('SEL ERR: ' + (err?.message || err)); }
 }
 
-const ptr = new THREE.Vector2(); let mouseBoard = null;
+// === FULL PHONE 2D TOUCH INTERACTION (TEST EVERY VR MENU & TOOL ON PIXEL 9!) ===
+const ptr = new THREE.Vector2(); let mouseBoard = null, downX = 0, downY = 0;
 const setPtr = e => { ptr.x = (e.clientX / window.innerWidth) * 2 - 1; ptr.y = -(e.clientY / window.innerHeight) * 2 + 1; };
-renderer.domElement.addEventListener('pointerdown', e => { if (renderer.xr.isPresenting || !env) return; setPtr(e); raycaster.setFromCamera(ptr, camera); const cbH = raycaster.intersectObjects(getAllChalkboards().map(b => b.mesh), false); if (cbH.length && cbH[0].uv) { controls2d.enabled = false; mouseBoard = cbH[0].object.userData.boardApi; mouseBoard.beginStroke(cbH[0].uv); return; } const bH = raycaster.intersectObjects(getAllButtons(), false); if (bH.length && bH[0].object.userData.onActivate) bH[0].object.userData.onActivate(); });
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (renderer.xr.isPresenting || !env || !phoneMode) return;
+  downX = e.clientX; downY = e.clientY;
+  setPtr(e); raycaster.setFromCamera(ptr, camera);
+  const visUi = getVisibleUiPanels(); visUi.forEach(p => p.updateMatrixWorld(true));
+  const uH = raycaster.intersectObjects(visUi, false);
+  if (uH.length && uH[0].uv) { uH[0].object.userData.handleUv(uH[0].uv); return; }
+  if (tabletSys.ui.activeTool === 'pointer') {
+    const cbH = raycaster.intersectObjects(getAllChalkboards().map(b => b.mesh), false);
+    if (cbH.length && cbH[0].uv) { controls2d.enabled = false; mouseBoard = cbH[0].object.userData.boardApi; mouseBoard.beginStroke(cbH[0].uv); return; }
+  }
+});
 renderer.domElement.addEventListener('pointermove', e => { if (!mouseBoard || renderer.xr.isPresenting) return; setPtr(e); raycaster.setFromCamera(ptr, camera); const h = raycaster.intersectObject(mouseBoard.mesh, false); if (h.length && h[0].uv) mouseBoard.moveStroke(h[0].uv); });
-window.addEventListener('pointerup', () => { if (mouseBoard) { mouseBoard.endStroke(); mouseBoard = null; controls2d.enabled = true; } });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (mouseBoard) { mouseBoard.endStroke(); mouseBoard = null; controls2d.enabled = true; return; }
+  if (renderer.xr.isPresenting || !env || !phoneMode) return;
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 12) return; // Ignore orbit drags
+  setPtr(e); raycaster.setFromCamera(ptr, camera);
+  if (tabletSys.ui.activeTool === 'select' || tabletSys.ui.activeTool === 'delete') { trySelectOrDeleteRay(raycaster.ray); return; }
+  if (tabletSys.ui.activeTool === 'portal_gun') { firePortalGun(raycaster.ray); return; }
+  if (tabletSys.ui.activeTool === 'measure') { const sH = raycaster.intersectObjects(env.floorMeshes, false); placeMeasurePoint(sH.length ? sH[0].point : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 2.0)); return; }
+  const bH = raycaster.intersectObjects(getAllButtons(), false);
+  if (bH.length && bH[0].object.userData.onActivate) bH[0].object.userData.onActivate();
+});
 
 async function launchXR(startInMR = false) {
-  if (!navigator.xr) return alert('Open on Meta Quest 3 Browser for VR & AR.');
+  if (!navigator.xr) return alert('No VR headset detected on this device. Tap Test on Phone (2D Mode) instead!');
   try {
-    ensureAudio(); document.getElementById('officeDock').classList.add('hidden'); document.getElementById('webhookModal').classList.add('hidden');
+    ensureAudio(); document.getElementById('officeDock').classList.add('hidden'); document.getElementById('webhookModal').classList.add('hidden'); document.getElementById('studioDrawer').classList.add('hidden');
     const arOk = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
     const session = await navigator.xr.requestSession(arOk ? 'immersive-ar' : 'immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'plane-detection', 'mesh-detection', 'hit-test', 'anchors'] });
-    document.getElementById('hud2d').classList.add('hidden'); document.getElementById('gestureBar').classList.add('hidden');
+    document.getElementById('launchScreen').classList.add('hidden'); document.getElementById('phoneBar').classList.add('hidden');
     session.addEventListener('end', () => {
-      document.getElementById('hud2d').classList.remove('hidden'); document.getElementById('gestureBar').classList.remove('hidden');
+      document.getElementById('launchScreen').classList.remove('hidden');
       playerRig.position.y = 0; portalGun.group.visible = false; tabletSys.hideMainScreen(); setPassthrough(false);
       if (pendingOpenWh) { pendingOpenWh = false; setTimeout(() => { renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); }, 180); }
       else if (pendingAppLaunch) { const p = pendingAppLaunch; pendingAppLaunch = null; setTimeout(() => { renderOfficeDockLists(); openInOfficeDock(p.name, p.url, !!p.embed); }, 180); }
@@ -441,7 +477,7 @@ setInterval(() => tabletSys.tickTimer(), 1000);
 renderer.setAnimationLoop((now, frame) => {
   try {
     const dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now; frames++;
-    if (now - lastFps > 1500) { tabletSys.ui.fps = Math.round((frames * 1000) / (now - lastFps)); frames = 0; lastFps = now; tabletSys.ui.scanSummary = roomScanner.getSummary(); if (renderer.xr.isPresenting && (tabletSys.ui.visible || tabletSys.wallGroup.visible)) tabletSys.redrawAll(); }
+    if (now - lastFps > 1500) { tabletSys.ui.fps = Math.round((frames * 1000) / (now - lastFps)); frames = 0; lastFps = now; tabletSys.ui.scanSummary = roomScanner.getSummary(); if ((renderer.xr.isPresenting || phoneMode) && (tabletSys.ui.visible || tabletSys.wallGroup.visible)) tabletSys.redrawAll(); }
     if (frame) roomScanner.update(frame, renderer.xr.getReferenceSpace());
     holoLab.update(now, dt); activePortals.forEach(pm => { pm.vortex.rotation.z -= dt * 2.2; });
     if (selectBox && selectedItem?.root) selectBox.update();
@@ -488,7 +524,7 @@ renderer.setAnimationLoop((now, frame) => {
         if (c.userData.drawingBoard) { const h = raycaster.intersectObject(c.userData.drawingBoard.mesh, false); if (h.length && h[0].uv) { c.userData.drawingBoard.moveStroke(h[0].uv); aimDot.position.copy(h[0].point); showDot = true; } return; }
         if (c.userData.side !== 'left' && ab.length) { const aH = raycaster.intersectObjects(ab, false); if (aH.length) { aimDot.position.copy(aH[0].point); aimDot.material.color.setHex(0xfbbf24); showDot = true; return; } }
         if (visUi.length) { const uH = raycaster.intersectObjects(visUi, false); if (uH.length) { aimDot.position.copy(uH[0].point); aimDot.material.color.setHex(0x38bdf8); showDot = true; return; } }
-        if ((tool === 'select' || tool === 'delete')) { const eH = raycaster.intersectObjects([editsGroup, portalsGroup], true); if (eH.length) { aimDot.position.copy(eH[0].point); aimDot.material.color.setHex(tool === 'delete' ? 0xf43f5e : 0x38bdf8); showDot = true; return; } }
+        if (tool === 'select' || tool === 'delete') { const eH = raycaster.intersectObjects([editsGroup, portalsGroup, holoLab.group, roomGroup], true); const hit = eH.find(x => findEditableFromHit(x.object)); if (hit) { aimDot.position.copy(hit.point); aimDot.material.color.setHex(tool === 'delete' ? 0xf43f5e : 0x38bdf8); showDot = true; return; } }
         if (!gunActive && tool !== 'holo_grab' && cbM.length) { const cH = raycaster.intersectObjects(cbM, false); if (cH.length) { aimDot.position.copy(cH[0].point); aimDot.material.color.set(cH[0].object.userData.boardApi.getActiveColor()); showDot = true; return; } }
         if (!gunActive && tool !== 'holo_grab' && !showRet && !tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false && raycaster.ray.direction.y > -0.58) { const fH = raycaster.intersectObjects(env.floorMeshes, false); if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { reticle.position.set(p.x, 0.025, p.z); showRet = true; } } }
       });
