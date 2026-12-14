@@ -249,8 +249,26 @@ async function mountImportedWorld(sp) {
   gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z); worldModelGroup.add(m); syncModelVisibility(); setStatus(sp.name + ' Ready!'); }, () => setStatus('GLB ERR'));
 }
 function syncModelVisibility() { const inMR = tabletSys.ui.passthrough, cur = G.getSpace(G.getState().currentSpaceId); loftGroup.visible = false; worldModelGroup.visible = !inMR && cur.type === 'glb_world'; }
-document.getElementById('loftFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(); await saveAssetBuffer('loft_glb', b); document.getElementById('studioDrawer').classList.add('hidden'); loadSpace(G.getState().currentSpaceId, true); setStatus('Loft loaded on Holo Table!'); e.target.value = ''; });
-document.getElementById('worldFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; const b = await f.arrayBuffer(), k = 'glb_' + Date.now().toString(36); await saveAssetBuffer(k, b); document.getElementById('studioDrawer').classList.add('hidden'); const sp = G.addImportedWorld(f.name, k); loadSpace(sp.id, false); e.target.value = ''; });
+document.getElementById('loftFileIn').addEventListener('change', async e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const b = await f.arrayBuffer(); await saveAssetBuffer('loft_glb', b);
+  document.getElementById('studioDrawer').classList.add('hidden');
+  if (cloudVault.hasDriveToken()) {
+    try { const fid = await cloudVault.uploadGlbToDrive('loft_' + f.name, b); G.setLoftDriveId(fid); await autoPushCloud(); } catch (err) { setStatus(err.message); }
+  }
+  loadSpace(G.getState().currentSpaceId, true); setStatus('Loft synced to 5TB Drive!'); e.target.value = '';
+});
+document.getElementById('worldFileIn').addEventListener('change', async e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const b = await f.arrayBuffer(), k = 'glb_' + Date.now().toString(36); await saveAssetBuffer(k, b);
+  document.getElementById('studioDrawer').classList.add('hidden');
+  let fid = '';
+  if (cloudVault.hasDriveToken()) {
+    try { fid = await cloudVault.uploadGlbToDrive(f.name, b); } catch (err) { setStatus(err.message); }
+  }
+  const sp = G.addImportedWorld(f.name, k, fid);
+  await autoPushCloud(); loadSpace(sp.id, false); e.target.value = '';
+});
 document.getElementById('holoFileIn').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; document.getElementById('studioDrawer').classList.add('hidden'); holoLab.spawnGlbHologram(await f.arrayBuffer(), f.name, getSpawnPointAhead(1.0)); tabletSys.ui.activeTool = 'holo_grab'; tabletSys.redrawAll(); e.target.value = ''; });
 
 function rebuildPortalsForSpace() {
