@@ -297,7 +297,7 @@ function loadSpace(id, keepPos = false) {
   if (!keepPos) {
     const baseY = (env.spawn.y || 0) + (renderer.xr.isPresenting ? G.getState().settings.seatedBoost : 0);
     playerRig.position.set(env.spawn.x, baseY, env.spawn.z); playerRig.rotation.set(0, 0, 0);
-    controls2d.maxDistance = env.isFreeRoamSpace ? 320 : 40;
+    controls2d.maxDistance = env.isFreeRoamSpace ? 820 : 40;
     if (!renderer.xr.isPresenting) {
       if (env.isFreeRoamSpace) { camera.position.set(14, 24, 58); controls2d.target.set(16, 28, -18); }
       else { camera.position.set(env.spawn.x, 1.85, env.spawn.z + 1.4); controls2d.target.set(sp.type === 'web_tools' ? 0.4 : 0, 1.4, sp.type === 'web_tools' ? 0.2 : 0); }
