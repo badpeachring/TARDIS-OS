@@ -36,25 +36,68 @@ function sealRoomBackdrop(scene, roomGroup, hex, fogDensity, radius = 56) {
   roomGroup.add(sealDome);
 }
 
+let tardisTemplatePromise = null;
+function loadTardisTemplate() {
+  if (!tardisTemplatePromise) {
+    tardisTemplatePromise = new Promise(resolve => {
+      new GLTFLoader().load('./tardis.glb?v=61', gltf => {
+        const wrap = new THREE.Group();
+        const model = gltf.scene;
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const sc = 3.35 / Math.max(0.01, size.y);
+        model.scale.multiplyScalar(sc);
+        model.position.set(-center.x * sc, -box.min.y * sc, -center.z * sc);
+        model.traverse(o => {
+          if (o.isMesh && o.material) {
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach(m => {
+              ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach(k => {
+                if (m[k]) m[k].userData = { ...(m[k].userData || {}), shared: true };
+              });
+            });
+          }
+        });
+        wrap.add(model);
+        resolve(wrap);
+      }, undefined, () => resolve(null));
+    });
+  }
+  return tardisTemplatePromise;
+}
+
 function buildPoliceBox({ labelTop, labelSub, onEnter }) {
   const g = new THREE.Group();
+  // Procedural fallback shown only while tardis.glb is downloading
+  const fallback = new THREE.Group();
   const blue = new THREE.MeshStandardMaterial({ color: 0x123266, roughness: 0.42, metalness: 0.18 });
-  const darkBlue = new THREE.MeshStandardMaterial({ color: 0x0a1e40, roughness: 0.5 });
   const whiteGlow = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
-  const brass = new THREE.MeshStandardMaterial({ color: 0xd4a34a, roughness: 0.28, metalness: 0.85 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.75, 1.45), blue); body.position.y = 1.42; g.add(body);
-  [[-0.78, -0.73], [0.78, -0.73], [-0.78, 0.73], [0.78, 0.73]].forEach(([x, z]) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.85, 0.16), darkBlue); p.position.set(x, 1.45, z); g.add(p);
-  });
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.18, 1.66), darkBlue); roof.position.y = 2.9; g.add(roof);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.36, 4), blue); cap.rotation.y = Math.PI / 4; cap.position.y = 3.16; g.add(cap);
-  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.28, 10), whiteGlow); lamp.position.y = 3.45; g.add(lamp);
-  [-0.36, 0.36].forEach(x => { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), whiteGlow); w.position.set(x, 2.15, 0.735); g.add(w); });
-  [-0.1, 0.1].forEach(x => { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), brass); h.position.set(x, 1.25, 0.76); g.add(h); });
-  const header = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.24), new THREE.MeshBasicMaterial({ map: makePanelTex('POLICE PUBLIC CALL BOX', '', '#ffffff', '#050814') })); header.position.set(0, 2.7, 0.75); g.add(header);
-  const destPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.56), new THREE.MeshBasicMaterial({ map: makePanelTex(labelTop, labelSub, '#38bdf8', '#091426') })); destPlate.position.set(0, 1.38, 0.75); g.add(destPlate);
-  const doorHit = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.5, 0.14), lockAlpha(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false }))); doorHit.position.set(0, 1.35, 0.74);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.85, 1.55), blue); body.position.y = 1.425; fallback.add(body);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.28, 10), whiteGlow); lamp.position.y = 3.15; fallback.add(lamp);
+  g.add(fallback);
+
+  // Floating destination sign cleanly above the TARDIS roof so the doors stay unobstructed
+  const destPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.52), new THREE.MeshBasicMaterial({ map: makePanelTex(labelTop, labelSub, '#38bdf8', '#091426'), side: THREE.DoubleSide }));
+  destPlate.position.set(0, 3.82, 0); g.add(destPlate);
+  const doorHit = new THREE.Mesh(new THREE.BoxGeometry(1.85, 3.35, 1.85), lockAlpha(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })));
+  doorHit.position.set(0, 1.675, 0);
   doorHit.userData = { isButton: true, onActivate: onEnter }; g.add(doorHit);
+
+  // Swap in the cached custom tardis.glb model automatically
+  loadTardisTemplate().then(tpl => {
+    if (!tpl || !g.parent) return;
+    const clone = tpl.clone(true);
+    clone.traverse(o => {
+      if (o.isMesh) {
+        o.geometry = o.geometry.clone();
+        o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+      }
+    });
+    fallback.visible = false;
+    g.add(clone);
+  });
   return { group: g, doorHit };
 }
 
