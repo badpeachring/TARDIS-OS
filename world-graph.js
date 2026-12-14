@@ -92,13 +92,24 @@
       const sp = { id: 'studio_' + Date.now().toString(36), name: customName || ('Project Room ' + String(n).padStart(2, '0')), type: 'studio', color: PALETTE[n % PALETTE.length] };
       state.spaces.push(sp); state.selectedDestId = sp.id; saveState(); return sp;
     },
-    addImportedWorld: (name, dbKey) => {
+    addImportedWorld: (name, dbKey, driveFileId = '') => {
       const raw = String(name || 'Custom World');
       const noExt = raw.includes('.') ? raw.slice(0, raw.lastIndexOf('.')) : raw;
       const clean = noExt.split('_').join(' ').split('-').join(' ').trim().slice(0, 22) || 'Custom World';
       const id = 'world_' + Date.now().toString(36);
-      const sp = { id, name: clean, type: 'glb_world', dbKey, color: PALETTE[state.spaces.length % PALETTE.length] };
+      const sp = { id, name: clean, type: 'glb_world', dbKey, driveFileId, color: PALETTE[state.spaces.length % PALETTE.length] };
       state.spaces.push(sp); state.selectedDestId = id; saveState(); return sp;
+    },
+    setSpaceDriveId: (spaceId, fileId) => { const s = state.spaces.find(x => x.id === spaceId); if (s) { s.driveFileId = fileId; saveState(); } },
+    getLoftDriveId: () => extras.loftDriveId || '',
+    setLoftDriveId: (fileId) => { extras.loftDriveId = fileId; saveExtras(); },
+    getSnapshotObject: () => ({ state, boards, extras }),
+    importSnapshotObject: (snap) => {
+      if (!snap) return false;
+      if (snap.state && Array.isArray(snap.state.spaces)) { state = snap.state; saveState(); }
+      if (snap.boards) { boards = snap.boards; saveBoards(); }
+      if (snap.extras) { extras = snap.extras; saveExtras(); }
+      return true;
     },
     cycleMood: () => { const i = MOOD_LIST.indexOf(state.settings.mood); state.settings.mood = MOOD_LIST[(i + 1) % MOOD_LIST.length]; saveState(); return state.settings.mood; },
     setSetting: (k, v) => { state.settings[k] = v; saveState(); },
