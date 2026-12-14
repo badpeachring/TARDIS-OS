@@ -518,8 +518,9 @@ function onRaySelectStart(ctrl) {
     if (tabletSys.ui.activeTool === 'sketch') { startAirSketch(raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.22), ctrl); return; }
     if (tabletSys.ui.activeTool === 'measure') { const sf = []; if (roomScanner.group.visible) sf.push(roomScanner.group); if (!tabletSys.ui.passthrough && env) env.floorMeshes.forEach(m => sf.push(m)); const sH = sf.length ? raycaster.intersectObjects(sf, true).filter(h => h.object.isMesh) : []; placeMeasurePoint(sH.length ? sH[0].point : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 0.35)); return; }
     if (!tabletSys.ui.passthrough && env && G.getState().settings.floorTeleport !== false) {
+      const maxDist = env.isFreeRoamSpace ? 185 : 16;
       const fH = raycaster.intersectObjects(env.floorMeshes, false);
-      if (fH.length && fH[0].distance > 1.2 && fH[0].distance < 16) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { playerRig.position.x = p.x; playerRig.position.z = p.z; playTone(320, 0.05); } }
+      if (fH.length && fH[0].distance > 1.2 && fH[0].distance < maxDist) { const p = fH[0].point; if (isWalkable(p.x, p.z)) { playerRig.position.x = p.x; playerRig.position.z = p.z; if (env.isFreeRoamSpace) playerRig.position.y = p.y + G.getState().settings.seatedBoost; playTone(320, 0.05); } }
     }
   } catch (err) { setStatus('SEL ERR: ' + (err?.message || err)); }
 }
