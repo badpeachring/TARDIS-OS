@@ -13,7 +13,7 @@ function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
   const drawBtn = (x, y, w, h, label, sub, accent, active, fn) => {
     ctx.save(); ctx.fillStyle = active ? accent : 'rgba(18, 22, 32, 0.94)'; ctx.strokeStyle = accent; ctx.lineWidth = active ? 5 : 3;
     ctx.beginPath(); if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, 13); else ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = active ? '#09090b' : '#f8fafc'; ctx.font = '900 ' + (sub ? 23 : 24) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = active ? '#09090b' : '#f8fafc'; ctx.font = '900 ' + (sub ? 22 : 24) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(label, x + w / 2, sub ? y + h * 0.37 : y + h * 0.52);
     if (sub) { ctx.fillStyle = active ? '#18181b' : accent; ctx.font = 'bold 16px monospace'; ctx.fillText(sub, x + w / 2, y + h * 0.73); }
     ctx.restore();
@@ -32,10 +32,10 @@ function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
 
 export function createTabletSystem({ graph, onAction, onSound }) {
   const ui = {
-    tab: 'edit', travelPage: 0, visible: false, wallVisible: false, wallScale: 1.0,
+    tab: 'travel', travelPage: 0, scanPage: 0, scanFilter: 'all', visible: false, wallVisible: false, wallScale: 1.0,
     passthrough: false, activeTool: 'pointer', sketchColorIdx: 0, levelActive: false,
     scanVisible: false, scanSummary: 'Tap SCAN ROOM in Passthrough', holoSummary: 'No Hologram',
-    selectedLabel: 'None', explodePct: 0, fps: 0, measureText: 'Anytime Editor Ready', timerSec: 1500, timerRunning: false
+    selectedLabel: 'None', explodePct: 0, fps: 0, measureText: 'Scan Vault & Atlas Ready', timerSec: 1500, timerRunning: false
   };
   const SKETCH_COLORS = ['#fbbf24', '#38bdf8', '#34d399', '#fb7185', '#f8fafc'];
   const handPanel = makeUiPanel(0.72, 0.52, 1024, 750, 0xd4a046);
@@ -61,51 +61,71 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     const activeWh = graph.getActiveWebhook();
     ctx.fillStyle = 'rgba(10, 12, 18, 0.97)'; ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = '#18130e'; ctx.fillRect(0, 0, cw, 78);
-    ctx.fillStyle = '#4ade80'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v5.6 • MASTER SCREEN', 22, 46);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v5.9 • MASTER SCREEN', 22, 46);
     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 18px monospace'; ctx.fillText(ui.fps + ' FPS', 488, 46);
     drawBtn(596, 12, 190, 52, ui.passthrough ? 'TARDIS VR' : 'PASSTHRU', '', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
     drawBtn(798, 12, 206, 52, 'CLOSE [X]', '', '#f43f5e', false, () => onAction('toggle_tablet'));
 
-    const tabs = [['edit', 'EDIT ROOM', '#4ade80'], ['travel', 'TRAVEL', '#fbbf24'], ['iron', 'IRON LAB', '#22d3ee'], ['apps', 'WEB/APPS', '#f472b6'], ['sys', 'MR / SYS', '#a78bfa']];
+    const tabs = [['travel', 'TRAVEL', '#fbbf24'], ['scans', 'SCANS', '#22d3ee'], ['edit', 'EDIT', '#4ade80'], ['iron', 'HOLO LAB', '#f472b6'], ['sys', 'SYS/APPS', '#a78bfa']];
     tabs.forEach(([id, lbl, col], i) => drawBtn(18 + i * 199, 90, 190, 56, lbl, '', col, ui.tab === id, () => { ui.tab = id; onSound?.(480, 0.05); drawHandTablet(); }));
 
-    if (ui.tab === 'edit') {
-      // Row 1: Core Anytime Selection, Delete & Undo
-      drawBtn(22, 162, 236, 108, 'POINTER', 'USE / FIRE', '#94a3b8', ui.activeTool === 'pointer', () => onAction('set_tool', 'pointer'));
-      drawBtn(270, 162, 236, 108, 'SELECT OBJ', 'HIGHLIGHT', '#38bdf8', ui.activeTool === 'select', () => onAction('set_tool', ui.activeTool === 'select' ? 'pointer' : 'select'));
-      drawBtn(518, 162, 236, 108, 'DELETE MODE', 'CLICK TO ZAP', '#f43f5e', ui.activeTool === 'delete', () => onAction('set_tool', ui.activeTool === 'delete' ? 'pointer' : 'delete'));
-      drawBtn(766, 162, 236, 108, 'UNDO', graph.getUndoCount() + ' STEPS', '#fbbf24', false, () => onAction('undo_edit'));
-      // Row 2: Spawn Working Tools & Webhooks Anywhere
-      drawBtn(22, 286, 316, 108, '+ WEBHOOK', (activeWh?.name || 'HOOK').slice(0, 14), '#4ade80', false, () => onAction('spawn_webhook'));
-      drawBtn(354, 286, 316, 108, '+ CHALKBOARD', 'DROP IN FRONT', '#fbbf24', false, () => onAction('spawn_board'));
-      drawBtn(686, 286, 316, 108, '+ WORKBENCH', 'SPAWN DESK', '#f97316', false, () => onAction('spawn_desk'));
-      // Row 3: 3D Sketch, Portal Gun, Laser Tape & Next Hook
-      drawBtn(22, 410, 236, 104, '3D SKETCH', SKETCH_COLORS[ui.sketchColorIdx], SKETCH_COLORS[ui.sketchColorIdx], ui.activeTool === 'sketch', () => onAction('set_tool', ui.activeTool === 'sketch' ? 'pointer' : 'sketch'));
-      drawBtn(270, 410, 236, 104, 'PORTAL GUN', '-> ' + dest.name.slice(0, 10), '#22d3ee', ui.activeTool === 'portal_gun', () => onAction('set_tool', ui.activeTool === 'portal_gun' ? 'pointer' : 'portal_gun'));
-      drawBtn(518, 410, 236, 104, 'LASER TAPE', 'MEASURE 3D', '#38bdf8', ui.activeTool === 'measure', () => onAction('set_tool', ui.activeTool === 'measure' ? 'pointer' : 'measure'));
-      drawBtn(766, 410, 236, 104, 'NEXT HOOK', 'CYCLE URL', '#34d399', false, () => onAction('cycle_webhook'));
-      // Row 4: Actions on Currently Selected Object
-      drawBtn(22, 530, 236, 104, 'DEL SELECTED', ui.selectedLabel.slice(0, 12), '#f43f5e', false, () => onAction('delete_selected'));
-      drawBtn(270, 530, 236, 104, 'MOVE TO ME', 'REPOSITION', '#38bdf8', false, () => onAction('move_selected'));
-      drawBtn(518, 530, 236, 104, 'ROTATE 45', 'TURN OBJ', '#a78bfa', false, () => onAction('rotate_selected'));
-      drawBtn(766, 530, 236, 104, 'ROOM MOOD', st.settings.mood.toUpperCase(), '#fbbf24', false, () => onAction('cycle_mood'));
-    } else if (ui.tab === 'travel') {
+    if (ui.tab === 'travel') {
       const allSpaces = graph.getSpaces(), pages = Math.max(1, Math.ceil(allSpaces.length / 6));
       ui.travelPage = (ui.travelPage || 0) % pages;
       allSpaces.slice(ui.travelPage * 6, ui.travelPage * 6 + 6).forEach((sp, idx) => {
         const col = idx % 2, row = Math.floor(idx / 2), isSel = sp.id === st.selectedDestId, isHere = sp.id === st.currentSpaceId;
-        drawBtn(24 + col * 494, 162 + row * 98, 476, 86, sp.name.slice(0, 20), isHere ? 'YOU ARE HERE' : (isSel ? 'PORTAL TARGET' : 'TAP TO LOCK'), sp.color || '#38bdf8', isSel, () => onAction('select_dest', sp.id));
+        const tag = isHere ? 'YOU ARE HERE' : (sp.type === 'glb_world' ? 'ROOM SCAN' : (isSel ? 'LOCKED TARGET' : 'TAP TO LOCK'));
+        drawBtn(24 + col * 494, 162 + row * 98, 476, 86, sp.name.slice(0, 20), tag, sp.color || '#38bdf8', isSel, () => onAction('select_dest', sp.id));
       });
-      drawBtn(24, 466, 236, 88, 'PORTAL GUN', 'SHOOT WALL', '#4ade80', ui.activeTool === 'portal_gun', () => onAction('set_tool', ui.activeTool === 'portal_gun' ? 'pointer' : 'portal_gun'));
-      drawBtn(272, 466, 236, 88, 'WEB TOOLS', 'MAP & LOFT', '#f472b6', false, () => onAction('warp_direct', 'web_tools'));
-      drawBtn(520, 466, 236, 88, '+ FORGE ROOM', 'NEW STUDIO', '#34d399', false, () => onAction('forge_space'));
+      drawBtn(24, 466, 236, 88, 'WARP NOW', dest.name.slice(0, 12), '#fbbf24', false, () => onAction('enter_dest'));
+      drawBtn(272, 466, 236, 88, 'PORTAL GUN', 'SHOOT WALL', '#4ade80', ui.activeTool === 'portal_gun', () => onAction('set_tool', ui.activeTool === 'portal_gun' ? 'pointer' : 'portal_gun'));
+      drawBtn(520, 466, 236, 88, 'DEL TARGET', dest.id === 'console_room' ? 'CORE LOCKED' : 'REMOVE ROOM', '#f43f5e', false, () => onAction('delete_space', dest.id));
       drawBtn(768, 466, 232, 88, 'NEXT PAGE', 'PG ' + (ui.travelPage + 1) + '/' + pages, '#38bdf8', false, () => { ui.travelPage = (ui.travelPage + 1) % pages; onSound?.(500, 0.05); drawHandTablet(); });
-      drawBtn(24, 568, 480, 76, 'WARP NOW -> ' + dest.name.slice(0, 14), '', '#fbbf24', false, () => onAction('enter_dest'));
-      drawBtn(520, 568, 236, 76, 'VWORP FLIGHT', '3s JUMP', '#fb7185', false, () => onAction('engage_flight'));
-      drawBtn(768, 568, 232, 76, 'DELETE MODE', 'ZAP PORTALS', '#f43f5e', ui.activeTool === 'delete', () => onAction('set_tool', ui.activeTool === 'delete' ? 'pointer' : 'delete'));
+      drawBtn(24, 568, 480, 76, 'OPEN 2D ATLAS & UPLOAD SCANS', '', '#22d3ee', false, () => onAction('open_atlas_2d'));
+      drawBtn(520, 568, 236, 76, 'VWORP JUMP', '3s FLIGHT', '#fb7185', false, () => onAction('engage_flight'));
+      drawBtn(768, 568, 232, 76, 'GO HOME', 'CONSOLE', '#a78bfa', false, () => onAction('return_tardis'));
+    } else if (ui.tab === 'scans') {
+      const filters = [['all', 'ALL'], ['room', 'ROOMS'], ['object', 'OBJECTS'], ['other', 'OTHER']];
+      filters.forEach(([f, lbl], i) => drawBtn(22 + i * 248, 160, 236, 54, lbl, '', '#22d3ee', ui.scanFilter === f, () => { ui.scanFilter = f; ui.scanPage = 0; onSound?.(500, 0.05); drawHandTablet(); }));
+      const list = graph.getScans(ui.scanFilter);
+      const pages = Math.max(1, Math.ceil(list.length / 4));
+      ui.scanPage = (ui.scanPage || 0) % pages;
+      const slice = list.slice(ui.scanPage * 4, ui.scanPage * 4 + 4);
+      if (!slice.length) {
+        ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('No scans in this category yet — tap UPLOAD SCANS below', cw / 2, 340);
+      } else {
+        slice.forEach((sc, i) => {
+          const y = 228 + i * 82;
+          const col = sc.category === 'room' ? '#34d399' : (sc.category === 'object' ? '#38bdf8' : '#f472b6');
+          drawBtn(22, y, 470, 72, sc.name.slice(0, 19), sc.category.toUpperCase() + (sc.driveFileId ? ' • 5TB DRIVE' : ' • LOCAL'), col, false, () => onAction(sc.category === 'room' ? 'enter_scan_room' : 'spawn_scan_holo', sc.id));
+          drawBtn(504, y, 165, 72, 'HOLO', 'SPAWN 3D', '#fbbf24', false, () => onAction('spawn_scan_holo', sc.id));
+          drawBtn(680, y, 165, 72, 'ENTER', '1:1 ROOM', '#4ade80', false, () => onAction('enter_scan_room', sc.id));
+          drawBtn(856, y, 146, 72, 'DEL', '', '#f43f5e', false, () => onAction('delete_scan', sc.id));
+        });
+      }
+      drawBtn(22, 566, 316, 78, '+ UPLOAD SCANS', '2D SCAN VAULT', '#22d3ee', false, () => onAction('open_atlas_2d'));
+      drawBtn(354, 566, 316, 78, 'SCAN ROOM 3D', 'QUEST DEPTH', '#34d399', ui.scanVisible, () => onAction('scan_room'));
+      drawBtn(686, 566, 316, 78, 'NEXT PAGE', 'PG ' + (ui.scanPage + 1) + '/' + pages, '#38bdf8', false, () => { ui.scanPage = (ui.scanPage + 1) % pages; onSound?.(500, 0.05); drawHandTablet(); });
+    } else if (ui.tab === 'edit') {
+      drawBtn(22, 162, 236, 108, 'POINTER', 'USE / FIRE', '#94a3b8', ui.activeTool === 'pointer', () => onAction('set_tool', 'pointer'));
+      drawBtn(270, 162, 236, 108, 'SELECT OBJ', 'HIGHLIGHT', '#38bdf8', ui.activeTool === 'select', () => onAction('set_tool', ui.activeTool === 'select' ? 'pointer' : 'select'));
+      drawBtn(518, 162, 236, 108, 'DELETE MODE', 'CLICK TO ZAP', '#f43f5e', ui.activeTool === 'delete', () => onAction('set_tool', ui.activeTool === 'delete' ? 'pointer' : 'delete'));
+      drawBtn(766, 162, 236, 108, 'UNDO', graph.getUndoCount() + ' STEPS', '#fbbf24', false, () => onAction('undo_edit'));
+      drawBtn(22, 286, 316, 108, '+ WEBHOOK', (activeWh?.name || 'HOOK').slice(0, 14), '#4ade80', false, () => onAction('spawn_webhook'));
+      drawBtn(354, 286, 316, 108, '+ CHALKBOARD', 'DROP IN FRONT', '#fbbf24', false, () => onAction('spawn_board'));
+      drawBtn(686, 286, 316, 108, '+ WORKBENCH', 'SPAWN DESK', '#f97316', false, () => onAction('spawn_desk'));
+      drawBtn(22, 410, 236, 104, '3D SKETCH', SKETCH_COLORS[ui.sketchColorIdx], SKETCH_COLORS[ui.sketchColorIdx], ui.activeTool === 'sketch', () => onAction('set_tool', ui.activeTool === 'sketch' ? 'pointer' : 'sketch'));
+      drawBtn(270, 410, 236, 104, 'PORTAL GUN', '-> ' + dest.name.slice(0, 10), '#22d3ee', ui.activeTool === 'portal_gun', () => onAction('set_tool', ui.activeTool === 'portal_gun' ? 'pointer' : 'portal_gun'));
+      drawBtn(518, 410, 236, 104, 'LASER TAPE', 'MEASURE 3D', '#38bdf8', ui.activeTool === 'measure', () => onAction('set_tool', ui.activeTool === 'measure' ? 'pointer' : 'measure'));
+      drawBtn(766, 410, 236, 104, 'NEXT HOOK', 'CYCLE URL', '#34d399', false, () => onAction('cycle_webhook'));
+      drawBtn(22, 530, 236, 104, 'DEL SELECTED', ui.selectedLabel.slice(0, 12), '#f43f5e', false, () => onAction('delete_selected'));
+      drawBtn(270, 530, 236, 104, 'MOVE TO ME', 'REPOSITION', '#38bdf8', false, () => onAction('move_selected'));
+      drawBtn(518, 530, 236, 104, 'ROTATE 45', 'TURN OBJ', '#a78bfa', false, () => onAction('rotate_selected'));
+      drawBtn(766, 530, 236, 104, 'ROOM MOOD', st.settings.mood.toUpperCase(), '#fbbf24', false, () => onAction('cycle_mood'));
     } else if (ui.tab === 'iron') {
       drawBtn(22, 162, 316, 108, 'SCAN ROOM 3D', 'QUEST DEPTH', '#22d3ee', ui.scanVisible, () => onAction('scan_room'));
-      drawBtn(354, 162, 316, 108, 'SAVE AS ROOM', 'TO TARDIS', '#34d399', false, () => onAction('save_scan_room'));
+      drawBtn(354, 162, 316, 108, 'SAVE TO VAULT', 'ROOM SCAN', '#34d399', false, () => onAction('save_scan_room'));
       drawBtn(686, 162, 316, 108, 'EXPORT CAD', 'FLOOR .GLB', '#38bdf8', false, () => onAction('export_scan_glb'));
       drawBtn(22, 286, 316, 112, '+ WATCH DEMO', '14-PART MECH', '#fbbf24', false, () => onAction('spawn_watch'));
       drawBtn(354, 286, 316, 112, 'HOLO GRAB', 'PULL PARTS', '#4ade80', ui.activeTool === 'holo_grab', () => onAction('set_tool', ui.activeTool === 'holo_grab' ? 'pointer' : 'holo_grab'));
@@ -118,29 +138,22 @@ export function createTabletSystem({ graph, onAction, onSound }) {
       drawBtn(270, 534, 236, 104, 'SCALE -', 'SMALLER', '#34d399', false, () => onAction('holo_scale', 0.8));
       drawBtn(518, 534, 236, 104, 'EXPORT HOLO', 'SAVE .GLB', '#a78bfa', false, () => onAction('holo_export'));
       drawBtn(766, 534, 236, 104, 'DELETE OBJ', 'REMOVE', '#f43f5e', false, () => onAction('holo_delete'));
-    } else if (ui.tab === 'apps') {
-      graph.getBookmarks().slice(0, 6).forEach((b, i) => {
-        const col = i % 3, row = Math.floor(i / 3);
-        drawBtn(24 + col * 332, 164 + row * 108, 314, 94, b.name.slice(0, 14), 'OPEN SITE', b.color || '#38bdf8', false, () => onAction('open_url', { name: b.name, url: b.url, embed: b.embed }));
-      });
-      graph.getMyApps().slice(0, 3).forEach((a, i) => drawBtn(24 + i * 332, 394, 314, 102, a.name.slice(0, 14), 'MY APP FORGE', a.color || '#34d399', false, () => onAction('open_url', { name: a.name, url: a.url, embed: true })));
-      drawBtn(24, 518, 480, 114, 'EDIT WEBHOOKS (2D)', 'ADD / TEST URLS', '#4ade80', false, () => onAction('open_webhooks_2d'));
-      drawBtn(520, 518, 480, 114, 'WEB TOOLS LOFT', '3D DESIGN & GUIDES', '#f472b6', false, () => onAction('warp_direct', 'web_tools'));
     } else {
-      drawBtn(24, 164, 312, 112, ui.passthrough ? 'TARDIS VR' : 'PASSTHROUGH', 'MIXED REALITY', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
-      drawBtn(356, 164, 312, 112, ui.wallVisible ? 'HIDE MR WALL' : 'SUMMON WALL', '3-PANEL HUD', '#38bdf8', ui.wallVisible, () => onAction('toggle_wall'));
-      drawBtn(688, 164, 312, 112, 'FLOOR TELEPORT', st.settings.floorTeleport === false ? 'OFF' : 'ON', '#fbbf24', st.settings.floorTeleport !== false, () => onAction('toggle_teleport'));
-      drawBtn(24, 292, 312, 112, 'HEIGHT +', Math.round(st.settings.seatedBoost * 100) + ' cm', '#34d399', false, () => onAction('height_delta', 0.1));
-      drawBtn(356, 292, 312, 112, 'HEIGHT -', 'LOWER VIEW', '#38bdf8', false, () => onAction('height_delta', -0.1));
-      drawBtn(688, 292, 312, 112, 'TURN MODE', st.settings.smoothTurn ? 'SMOOTH' : 'SNAP 30', '#fbbf24', false, () => onAction('toggle_turn'));
-      drawBtn(24, 420, 312, 108, 'TARDIS HUM', st.settings.ambientAudio ? 'ON' : 'OFF', '#a78bfa', st.settings.ambientAudio, () => onAction('toggle_audio'));
-      drawBtn(356, 420, 312, 108, 'GO HOME', 'CONSOLE ROOM', '#fbbf24', false, () => onAction('return_tardis'));
-      drawBtn(688, 420, 312, 108, 'BACKUP JSON', 'SAVE ALL', '#34d399', false, () => onAction('backup_data'));
-      drawBtn(24, 544, 976, 88, 'LEFT Y = INSTANT UNDO  |  LEFT WRIST OR X = TOGGLE SCREEN', '', '#38bdf8', false, () => onAction('toggle_tablet'));
+      drawBtn(24, 164, 312, 110, ui.passthrough ? 'TARDIS VR' : 'PASSTHROUGH', 'MIXED REALITY', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
+      drawBtn(356, 164, 312, 110, ui.wallVisible ? 'HIDE MR WALL' : 'SUMMON WALL', '3-PANEL HUD', '#38bdf8', ui.wallVisible, () => onAction('toggle_wall'));
+      drawBtn(688, 164, 312, 110, 'FLOOR TELEPORT', st.settings.floorTeleport === false ? 'OFF' : 'ON', '#fbbf24', st.settings.floorTeleport !== false, () => onAction('toggle_teleport'));
+      drawBtn(24, 290, 312, 110, 'HEIGHT +', Math.round(st.settings.seatedBoost * 100) + ' cm', '#34d399', false, () => onAction('height_delta', 0.1));
+      drawBtn(356, 290, 312, 110, 'HEIGHT -', 'LOWER VIEW', '#38bdf8', false, () => onAction('height_delta', -0.1));
+      drawBtn(688, 290, 312, 110, 'TURN MODE', st.settings.smoothTurn ? 'SMOOTH' : 'SNAP 30', '#fbbf24', false, () => onAction('toggle_turn'));
+      drawBtn(24, 416, 312, 108, 'EDIT WEBHOOKS', '2D MANAGER', '#4ade80', false, () => onAction('open_webhooks_2d'));
+      drawBtn(356, 416, 312, 108, 'MY APPS HUB', 'APP FORGE', '#f472b6', false, () => onAction('open_url', { name: 'App Forge', url: 'https://badpeachring.github.io/App-Forge/', embed: true }));
+      drawBtn(688, 416, 312, 108, 'TARDIS HUM', st.settings.ambientAudio ? 'ON' : 'OFF', '#a78bfa', st.settings.ambientAudio, () => onAction('toggle_audio'));
+      drawBtn(24, 540, 480, 92, 'PUSH TO FIREBASE CLOUD', '', '#22d3ee', false, () => onAction('cloud_push'));
+      drawBtn(520, 540, 480, 92, 'BACKUP JSON SNAPSHOT', '', '#fbbf24', false, () => onAction('backup_data'));
     }
     ctx.fillStyle = '#0f172a'; ctx.fillRect(0, ch - 78, cw, 78);
     ctx.fillStyle = '#fde68a'; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'left';
-    const footer = 'TOOL: ' + ui.activeTool.toUpperCase() + ' | SEL: ' + ui.selectedLabel + ' | ' + ui.measureText;
+    const footer = 'LOC: ' + curSpace.name + ' | ' + ui.measureText;
     ctx.fillText(footer.slice(0, 68), 20, ch - 30);
     tex.needsUpdate = true;
   }
@@ -182,11 +195,8 @@ export function createTabletSystem({ graph, onAction, onSound }) {
       drawBtn(28, 212, 405, 112, 'LASER TAPE', ui.activeTool === 'measure' ? 'ACTIVE' : '2-PT RULER', '#38bdf8', ui.activeTool === 'measure', () => onAction('set_tool', ui.activeTool === 'measure' ? 'pointer' : 'measure'));
       drawBtn(462, 212, 410, 112, '3D SKETCH', ui.activeTool === 'sketch' ? 'DRAWING' : 'AIR PEN', SKETCH_COLORS[ui.sketchColorIdx], ui.activeTool === 'sketch', () => onAction('set_tool', ui.activeTool === 'sketch' ? 'pointer' : 'sketch'));
       drawBtn(28, 346, 405, 102, 'SPIRIT LEVEL', ui.levelActive ? 'ACTIVE' : 'BUBBLE', '#34d399', ui.levelActive, () => onAction('toggle_level'));
-      drawBtn(462, 346, 410, 102, 'EXPORT CAD', 'SCAN .GLB', '#fbbf24', false, () => onAction('export_scan_glb'));
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.95)'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.fillRect(28, 476, cw - 56, 165); ctx.strokeRect(28, 476, cw - 56, 165);
-      ctx.fillStyle = '#38bdf8'; ctx.font = '900 26px monospace'; ctx.textAlign = 'left'; ctx.fillText('ESP32-S3 HARDWARE BRIDGE', 52, 520);
-      ctx.fillStyle = '#cbd5e1'; ctx.font = '22px monospace'; ctx.fillText('Use + WEBHOOK to trigger', 52, 562); ctx.fillText('http://ESP32-IP/action live!', 52, 602);
-      drawBtn(28, 666, cw - 56, 82, 'EXPORT FULL BACKUP JSON', '', '#fbbf24', false, () => onAction('backup_data'));
+      drawBtn(462, 346, 410, 102, 'SAVE TO VAULT', 'ROOM SCAN', '#fbbf24', false, () => onAction('save_scan_room'));
+      drawBtn(28, 666, cw - 56, 82, 'PUSH ALL TO CLOUD', '', '#22d3ee', false, () => onAction('cloud_push'));
       tex.needsUpdate = true;
     }
   }
