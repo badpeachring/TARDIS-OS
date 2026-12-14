@@ -58,6 +58,7 @@
     state.spaces = state.spaces.filter(s => s.type !== 'studio' && s.id !== 'project_lab_1');
     if (!state.spaces.some(s => s.id === 'console_room')) state.spaces.unshift({ id: 'console_room', name: 'Capaldi Console Room', type: 'tardis', color: '#f59e0b' });
     if (!state.spaces.some(s => s.id === 'asteroid_home')) state.spaces.unshift({ id: 'asteroid_home', name: 'Asteroid Citadel', type: 'asteroid_home', color: '#38bdf8' });
+    if (!state.spaces.some(s => s.id === 'eden')) state.spaces.splice(2, 0, { id: 'eden', name: 'Eden Meadow', type: 'eden', color: '#4ade80' });
     if ((state.version || 0) < 7) { state.version = 7; state.currentSpaceId = 'asteroid_home'; state.selectedDestId = 'console_room'; }
     if (!state.spaces.some(s => s.id === 'web_tools')) state.spaces.splice(1, 0, { id: 'web_tools', name: 'Web Tools Loft', type: 'web_tools', color: '#f472b6' });
     if (!state.spaces.some(s => s.id === state.currentSpaceId)) state.currentSpaceId = 'console_room';
