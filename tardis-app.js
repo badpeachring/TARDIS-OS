@@ -156,6 +156,24 @@ document.getElementById('phoneUndoBtn').onclick = () => handleAction('undo_edit'
 document.getElementById('phoneStudioBtn').onclick = () => document.getElementById('studioDrawer').classList.remove('hidden');
 document.getElementById('studioDrawerBtn').onclick = () => document.getElementById('studioDrawer').classList.remove('hidden');
 document.getElementById('studioCloseBtn').onclick = () => document.getElementById('studioDrawer').classList.add('hidden');
+document.getElementById('cloudVaultBtn').onclick = () => {
+  document.getElementById('studioDrawer').classList.add('hidden');
+  const saved = cloudVault.getSavedConfig();
+  if (saved && !document.getElementById('fbCfgIn').value) document.getElementById('fbCfgIn').value = JSON.stringify(saved, null, 2);
+  document.getElementById('cloudModal').classList.remove('hidden');
+};
+document.getElementById('cloudCloseBtn').onclick = () => document.getElementById('cloudModal').classList.add('hidden');
+document.getElementById('fbCfgSaveBtn').onclick = () => {
+  try { cloudVault.saveConfig(document.getElementById('fbCfgIn').value.trim()); document.getElementById('cloudLogOut').textContent = 'Firebase config saved! Tap Sign in with Google.'; }
+  catch (e) { document.getElementById('cloudLogOut').textContent = 'Config Error: ' + e.message; }
+};
+document.getElementById('cloudSignInBtn').onclick = async () => {
+  try { await cloudVault.signInGoogle(); const snap = await cloudVault.pullFromFirestore(); if (snap) { G.importSnapshotObject(snap); loadSpace(G.getState().currentSpaceId, false); document.getElementById('cloudLogOut').textContent = 'Synced rooms & Drive links from Firebase!'; } }
+  catch (e) { document.getElementById('cloudLogOut').textContent = 'Auth Error: ' + e.message; }
+};
+document.getElementById('cloudSignOutBtn').onclick = () => cloudVault.signOutGoogle();
+document.getElementById('cloudPushBtn').onclick = async () => { try { await cloudVault.pushToFirestore(G.getSnapshotObject()); } catch (e) { document.getElementById('cloudLogOut').textContent = e.message; } };
+document.getElementById('cloudPullBtn').onclick = async () => { try { const snap = await cloudVault.pullFromFirestore(); if (snap) { G.importSnapshotObject(snap); loadSpace(G.getState().currentSpaceId, false); document.getElementById('cloudLogOut').textContent = 'Pulled latest TARDIS from Firebase!'; } else document.getElementById('cloudLogOut').textContent = 'No cloud save found yet — tap Push first.'; } catch (e) { document.getElementById('cloudLogOut').textContent = e.message; } };
 
 function renderWebhookModal() {
   const list = document.getElementById('whList'); if (!list) return;
