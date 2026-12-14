@@ -350,9 +350,44 @@ async function handleAction(action, payload) {
     else if (action === 'engage_flight') { if (tabletSys.ui.passthrough) setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playVworp(); warpTimer = 3.1; pendingWarpDest = st.selectedDestId; }
     else if (action === 'enter_dest') { if (tabletSys.ui.passthrough) setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playVworp(); loadSpace(st.selectedDestId, false); }
     else if (action === 'return_tardis') { setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playTone(520, 0.11, 'triangle'); loadSpace('console_room', false); }
-    else if (action === 'teleport_point' && payload) { zeroG.fullStop(); if (payload.resetScale) playerRig.scale.setScalar(1); const sc = playerRig.scale.x; const by = (payload.y || 0) + (renderer.xr.isPresenting ? G.getState().settings.seatedBoost * sc : 0); playerRig.position.set(payload.x || 0, by, payload.z || 0); if (!renderer.xr.isPresenting) { camera.position.set((payload.x || 0), (payload.y || 0) + 4.2 * sc, (payload.z || 0) + 11.5 * sc); controls2d.target.set(payload.x || 0, (payload.y || 0) + 1.8 * sc, payload.z || 0); } playTone(740, 0.08); setStatus('Jumped -> ' + (payload.label || 'Platform')); }
-    else if (action === 'toggle_shrink') { const isTiny = playerRig.scale.x < 0.5; const nx = isTiny ? 1.0 : 0.14; playerRig.scale.setScalar(nx); zeroG.fullStop(); playTone(isTiny ? 320 : 940, 0.14, 'triangle'); setStatus(isTiny ? 'Size: NORMAL (100%)' : 'SHRUNK! (14% Micro-Mode)'); }
-    else if (action === 'enter_secret' && payload) { zeroG.fullStop(); playerRig.scale.setScalar(1); const rec = recordSecretFound(payload.id); const by = (payload.y || 0) + (renderer.xr.isPresenting ? G.getState().settings.seatedBoost : 0); playerRig.position.set(payload.x || 0, by, payload.z || 0); if (!renderer.xr.isPresenting) { camera.position.set(payload.x || 0, (payload.y || 0) + 2.2, (payload.z || 0) + 3.4); controls2d.target.set(payload.x || 0, (payload.y || 0) + 1.5, payload.z || 0); } playTone(920, 0.14); setStatus((rec.isNew ? 'NEW SECRET (' + rec.count + '/12): ' : 'SECRET: ') + (payload.title || 'Hidden Room')); }
+    else if (action === 'teleport_point' && payload) { zeroG.fullStop(); if (payload.resetScale) { playerRig.scale.setScalar(1); phoneShrunk = false; controls2d.minDistance = 0.5; } const sc = playerRig.scale.x; const by = (payload.y || 0) + (renderer.xr.isPresenting ? G.getState().settings.seatedBoost * sc : 0); playerRig.position.set(payload.x || 0, by, payload.z || 0); if (!renderer.xr.isPresenting) { camera.position.set((payload.x || 0), (payload.y || 0) + 4.2 * sc, (payload.z || 0) + 11.5 * sc); controls2d.target.set(payload.x || 0, (payload.y || 0) + 1.8 * sc, payload.z || 0); } playTone(740, 0.08); setStatus('Jumped -> ' + (payload.label || 'Platform')); }
+    else if (action === 'toggle_shrink') {
+      zeroG.fullStop();
+      if (renderer.xr.isPresenting) {
+        const isTiny = playerRig.scale.x < 0.5, nx = isTiny ? 1.0 : 0.14;
+        playerRig.scale.setScalar(nx);
+        if (env?.floorMeshes?.length) {
+          raycaster.ray.origin.set(playerRig.position.x, playerRig.position.y + 1.8, playerRig.position.z);
+          raycaster.ray.direction.set(0, -1, 0);
+          const dn = raycaster.intersectObjects(env.floorMeshes, false);
+          if (dn.length && dn[0].distance < 5.0) playerRig.position.y = dn[0].point.y + G.getState().settings.seatedBoost * nx;
+        }
+        tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); skeletonHands.setScreenOpenVisual(false); skeletonHands.setPowersOpenVisual(false);
+        playTone(isTiny ? 320 : 940, 0.14, 'triangle');
+        setStatus(isTiny ? 'Size: NORMAL (100%)' : 'SHRUNK! (14% Micro-Mode)');
+      } else {
+        phoneShrunk = !phoneShrunk;
+        let baseFlY = controls2d.target.y - 1.5;
+        if (env?.floorMeshes?.length) {
+          raycaster.ray.origin.set(controls2d.target.x, controls2d.target.y + 3.0, controls2d.target.z);
+          raycaster.ray.direction.set(0, -1, 0);
+          const dn = raycaster.intersectObjects(env.floorMeshes, false);
+          if (dn.length && dn[0].distance < 8.0) baseFlY = dn[0].point.y;
+        }
+        const dir2d = camera.position.clone().sub(controls2d.target); dir2d.y = 0;
+        if (dir2d.lengthSq() < 0.001) dir2d.set(0, 0, 1); dir2d.normalize();
+        if (phoneShrunk) {
+          controls2d.minDistance = 0.08; controls2d.target.y = baseFlY + 0.22;
+          camera.position.set(controls2d.target.x + dir2d.x * 0.72, baseFlY + 0.28, controls2d.target.z + dir2d.z * 0.72);
+        } else {
+          controls2d.minDistance = 0.5; controls2d.target.y = baseFlY + 1.6;
+          camera.position.set(controls2d.target.x + dir2d.x * 4.8, baseFlY + 2.4, controls2d.target.z + dir2d.z * 4.8);
+        }
+        playTone(phoneShrunk ? 940 : 320, 0.14, 'triangle');
+        setStatus(phoneShrunk ? 'SHRUNK 2D! (14% Micro-View)' : 'Size: NORMAL (100%)');
+      }
+    }
+    else if (action === 'enter_secret' && payload) { zeroG.fullStop(); playerRig.scale.setScalar(1); phoneShrunk = false; controls2d.minDistance = 0.5; const rec = recordSecretFound(payload.id); const by = (payload.y || 0) + (renderer.xr.isPresenting ? G.getState().settings.seatedBoost : 0); playerRig.position.set(payload.x || 0, by, payload.z || 0); if (!renderer.xr.isPresenting) { camera.position.set(payload.x || 0, (payload.y || 0) + 2.2, (payload.z || 0) + 3.4); controls2d.target.set(payload.x || 0, (payload.y || 0) + 1.5, payload.z || 0); } playTone(920, 0.14); setStatus((rec.isNew ? 'NEW SECRET (' + rec.count + '/12): ' : 'SECRET: ') + (payload.title || 'Hidden Room')); }
     else if (action === 'jump_loft') { setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); let lSp = G.getSpaces().find(s => s.dbKey === 'loft_glb'); if (!lSp) lSp = G.addImportedWorld('Scanned Loft', 'loft_glb', G.getLoftDriveId()); playVworp(); loadSpace(lSp.id, false); }
     else if (action === 'toggle_teleport') { const cur = st.settings.floorTeleport !== false; G.setSetting('floorTeleport', !cur); playTone(520, 0.06); tabletSys.redrawAll(); }
     else if (action === 'open_url' && payload) { playTone(720, 0.07); if (!renderer.xr.isPresenting) { renderOfficeDockLists(); openInOfficeDock(payload.name, payload.url, !!payload.embed); } else { pendingAppLaunch = payload; renderer.xr.getSession()?.end().catch(() => {}); } }
