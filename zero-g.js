@@ -262,7 +262,7 @@ export function createZeroGSystem({ scene, playerRig, camera, onSound, onStatus 
       mTmp.identity().extractRotation(rCtrl.matrixWorld);
       v2.set(0, 0, -1).applyMatrix4(mTmp).normalize();
       raycaster.ray.origin.copy(v1); raycaster.ray.direction.copy(v2);
-      const hits = raycaster.intersectObjects([roomGroup], true).filter(h => h.object.isMesh && h.distance > 1.5 && h.distance < 75);
+      const hits = raycaster.intersectObjects([roomGroup], true).filter(h => h.object.isMesh && h.distance > 1.5 && h.distance < 135);
       if (hits.length) lastBlinkTarget.copy(hits[0].point).addScaledVector(v2, -1.2);
       else lastBlinkTarget.copy(v1).addScaledVector(v2, 34);
       blinkMarker.position.copy(lastBlinkTarget); blinkMarker.visible = true; bmRing.rotation.z += dt * 2.5;
