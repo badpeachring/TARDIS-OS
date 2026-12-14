@@ -541,6 +541,7 @@ window.addEventListener('resize', () => { camera.aspect = window.innerWidth / wi
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tipW = new THREE.Vector3(), localPt = new THREE.Vector3(), btnW = new THREE.Vector3(), anchorW = new THREE.Vector3(), headW = new THREE.Vector3(), qTmp = new THREE.Quaternion(), eulTmp = new THREE.Euler();
 let lastNow = performance.now(), frames = 0, lastFps = lastNow, lastPoke = 0, lastArmTap = 0, lastPwrTap = 0, snapLatched = false, xBtnLatched = false, yBtnLatched = false, aBtnLatched = false, bBtnLatched = false;
+createDatabankUI({ cloudVault, readAssetBuffer, saveAssetBuffer, onStatus: setStatus, onSpawnHoloBuffer: (buf, name) => { setPhoneMode(true); holoLab.spawnGlbHologram(buf, name, getSpawnPointAhead(1.05)); tabletSys.ui.activeTool = 'holo_grab'; setStatus('Spawned ' + name); }, onEnterWorldBuffer: (buf, name, key, fid) => { setPhoneMode(true); const sp = G.addImportedWorld(name, key, fid || ''); playVworp(); setPassthrough(false); loadSpace(sp.id, false); } });
 loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);
 
