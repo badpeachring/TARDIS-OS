@@ -200,12 +200,14 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     nook.add(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.32, 0.64, 12), woodMat).translateX(0.92).translateY(0.32).translateZ(-0.1));
     nook.add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.36, 10), brassMat).translateX(0.92).translateY(0.82).translateZ(-0.1));
     nook.add(new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0x15803d, emissive: 0x166534, emissiveIntensity: 0.7, side: THREE.DoubleSide })).translateX(0.92).translateY(1.04).translateZ(-0.1));
-    roomGroup.add(nook);
+    mountBuiltin('armchair_nook', 'Armchair Nook', nook);
 
     // Persistent Capaldi Chalkboard
     const cb = createChalkboardSystem({ boardId: space.id, graph, woodTex: tex.walnutWood, onSound });
-    cb.group.position.set(3.95, 0, -2.55); cb.group.rotation.y = -0.82; roomGroup.add(cb.group);
-    chalkboards.push(cb.boardApi); cb.buttons.forEach(b => { interactables.push(b); pokeables.push(b); });
+    cb.group.position.set(3.95, 0, -2.55); cb.group.rotation.y = -0.82;
+    if (mountBuiltin('main_chalkboard', 'Main Chalkboard', cb.group)) {
+      chalkboards.push(cb.boardApi); cb.buttons.forEach(b => { interactables.push(b); pokeables.push(b); });
+    }
 
     // Glowing Destination Tree (Front-Left)
     const treeGrp = new THREE.Group(); treeGrp.position.set(-3.45, 0, 1.85); treeGrp.rotation.y = 0.7;
