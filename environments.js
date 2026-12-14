@@ -68,30 +68,8 @@ function loadTardisTemplate() {
       };
       const loader = new GLTFLoader();
       const buf = await readVaultTardisBuf();
-      if (buf) { loader.parse(buf, '', finish, () => loader.load('./tardis.glb?v=63', finish, undefined, () => resolve(null))); return; }
-      loader.load('./tardis.glb?v=63', gltf => {
-        const wrap = new THREE.Group();
-        const model = gltf.scene;
-        model.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const sc = 3.35 / Math.max(0.01, size.y);
-        model.scale.multiplyScalar(sc);
-        model.position.set(-center.x * sc, -box.min.y * sc, -center.z * sc);
-        model.traverse(o => {
-          if (o.isMesh && o.material) {
-            const ms = Array.isArray(o.material) ? o.material : [o.material];
-            ms.forEach(m => {
-              ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach(k => {
-                if (m[k]) m[k].userData = { ...(m[k].userData || {}), shared: true };
-              });
-            });
-          }
-        });
-        wrap.add(model);
-        resolve(wrap);
-      }, undefined, () => resolve(null));
+      if (buf) { loader.parse(buf, '', finish, () => loader.load('./tardis.glb?v=71', finish, undefined, () => resolve(null))); return; }
+      loader.load('./tardis.glb?v=71', finish, undefined, () => resolve(null));
     });
   }
   return tardisTemplatePromise;
