@@ -38,7 +38,7 @@ scene.add(roomGroup, worldModelGroup, editsGroup, portalsGroup, measureGroup);
 
 let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false;
 let spawnedBoards = [], webhookButtons = [], activePortals = [], measureStartPt = null, liveSketchPts = null, liveSketchLine = null, sketchCtrl = null, portalCooldownUntil = 0;
-let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0, selectedItem = null, selectBox = null, phoneMode = false, atlasCat = 'all';
+let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0, selectedItem = null, selectBox = null, phoneMode = false, phoneShrunk = false, atlasCat = 'all';
 
 const levelGrp = new THREE.Group(); levelGrp.visible = false;
 levelGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.5 })));
