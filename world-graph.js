@@ -66,6 +66,7 @@
     if (!extras.portals) extras.portals = {};
     if (!extras.hiddenBuiltins) extras.hiddenBuiltins = {};
     if (!extras.builtinTransforms) extras.builtinTransforms = {};
+    if (!Array.isArray(extras.edenPieces)) extras.edenPieces = [];
     if (!Array.isArray(extras.scans)) extras.scans = [];
     if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
     if (!Array.isArray(extras.webhooks) || !extras.webhooks.length) extras.webhooks = DEFAULT_WEBHOOKS.slice();
