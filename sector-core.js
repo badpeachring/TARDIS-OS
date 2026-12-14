@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { makePanelTex } from './textures.js?v=31';
-import { buildAlienOasis } from './ast-oasis.js?v=67';
-import { buildCrashedStarliner } from './ast-wreck.js?v=67';
-import { buildFrozenNightmare } from './ast-frozen.js?v=67';
+import { buildAlienOasis } from './ast-oasis.js?v=68';
+import { buildCrashedStarliner } from './ast-wreck.js?v=68';
+import { buildFrozenNightmare } from './ast-frozen.js?v=68';
+import { buildHorrorCatacomb } from './ast-horror.js?v=68';
 
 export const SECTOR_ASTEROIDS = [
   { id: 'ast_oasis',  name: 'ALIEN OASIS',      sub: 'BIOLUMINESCENT JUNGLE', pos: [-240,  45, -190], col: '#34d399', hex: 0x34d399, built: true },
