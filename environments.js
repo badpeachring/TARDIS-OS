@@ -415,6 +415,9 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     };
   }
 
+  if (space.type === 'eden') {
+    return buildEdenWorld({ scene, roomGroup, graph, tex, buildPoliceBox, lockAlpha, onAction });
+  }
   if (space.type === 'asteroid_home') {
     return buildAsteroidHome({ scene, roomGroup, graph, tex, buildPoliceBox, lockAlpha, sealRoomBackdrop, onAction, onSound });
   }
