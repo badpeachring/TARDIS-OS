@@ -311,10 +311,10 @@ async function handleAction(action, payload) {
     const st = G.getState();
     if (action === 'toggle_tablet') {
       if (tabletSys.ui.visible) { tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); playTone(420, 0.06); }
-      else { zeroG.hidePowersPanel(); skeletonHands.setPowersOpenVisual(false); const { pos, dir } = getHeadPose(); tabletSys.summonMainScreen(pos, dir); skeletonHands.setScreenOpenVisual(true); playTone(680, 0.08); }
+      else { zeroG.hidePowersPanel(); skeletonHands.setPowersOpenVisual(false); const { pos, dir } = getHeadPose(); tabletSys.summonMainScreen(pos, dir, renderer.xr.isPresenting ? playerRig.scale.x : (phoneShrunk ? 0.14 : 1)); skeletonHands.setScreenOpenVisual(true); playTone(680, 0.08); }
     } else if (action === 'toggle_powers') {
       tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false);
-      const { pos, dir } = getHeadPose(); zeroG.togglePowersPanel(pos, dir); skeletonHands.setPowersOpenVisual(zeroG.isPanelOpen());
+      const { pos, dir } = getHeadPose(); zeroG.togglePowersPanel(pos, dir, renderer.xr.isPresenting ? playerRig.scale.x : (phoneShrunk ? 0.14 : 1)); skeletonHands.setPowersOpenVisual(zeroG.isPanelOpen());
     } else if (action === 'emergency_abort') {
       zeroG.disableAllPowers(); playerRig.scale.setScalar(1);
       tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); skeletonHands.setPowersOpenVisual(false);
