@@ -63,7 +63,7 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     const activeWh = graph.getActiveWebhook();
     ctx.fillStyle = 'rgba(10, 12, 18, 0.97)'; ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = '#18130e'; ctx.fillRect(0, 0, cw, 78);
-    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v5.9 • MASTER SCREEN', 22, 46);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v7.1 • MASTER SCREEN', 22, 46);
     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 18px monospace'; ctx.fillText(ui.fps + ' FPS', 488, 46);
     drawBtn(596, 12, 190, 52, ui.passthrough ? 'TARDIS VR' : 'PASSTHRU', '', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
     drawBtn(798, 12, 206, 52, 'CLOSE [X]', '', '#f43f5e', false, () => onAction('toggle_tablet'));
