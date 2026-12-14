@@ -3,8 +3,8 @@
 <head>
   <meta charset='UTF-8'>
   <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
-  <title>TARDIS OS v5.9 • Scan Vault & Atlas</title>
-  <link rel='manifest' href='manifest.json?v=59'>
+  <title>TARDIS OS v6.3 • Zero-G Powers</title>
+  <link rel='manifest' href='manifest.json?v=63'>
   <script src='https://cdn.tailwindcss.com'></script>
   <script type='importmap'>
   {
@@ -20,12 +20,12 @@
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
     <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-4 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-cyan-950/90 border border-cyan-400/60 text-[10px] font-black tracking-widest text-cyan-200 uppercase'>TARDIS OS v6.2</div>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v6.3</div>
         <h1 class='text-2xl font-black text-white mt-1.5'>Asteroid Citadel</h1>
-        <div id='roomLabel' class='text-xs font-mono text-amber-300 mt-0.5'>Capaldi Console Room</div>
+        <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Asteroid Citadel • 0.0G</div>
       </div>
       <div class='space-y-2.5'>
-        <button id='vrBtn' type='button' class='w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg'>Enter VR (TARDIS)</button>
+        <button id='vrBtn' type='button' class='w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg'>Enter VR (Zero-G Citadel)</button>
         <button id='mrBtn' type='button' class='w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-sm shadow-lg'>Enter AR (Passthrough)</button>
         <button id='phoneTestBtn' type='button' class='w-full py-3 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-black text-sm'>Test on Phone (2D Mode)</button>
       </div>
@@ -42,11 +42,12 @@
         <span id='phoneStatus' class='font-mono text-cyan-300 truncate'>2D Phone Mode • Drag to look</span>
         <span id='phoneToolPill' class='px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-black text-[10px] shrink-0'>POINTER</span>
       </div>
-      <div class='grid grid-cols-4 gap-1.5'>
-        <button id='phoneMenuBtn' type='button' class='py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs'>Master UI</button>
-        <button id='phoneAtlasBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-100 font-black text-xs'>Scans/Map</button>
-        <button id='phoneUndoBtn' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-xs'>Undo</button>
-        <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-xs'>Home</button>
+      <div class='grid grid-cols-5 gap-1.5'>
+        <button id='phoneMenuBtn' type='button' class='py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[11px]'>Master</button>
+        <button id='phonePowersBtn' type='button' class='py-2.5 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/60 text-fuchsia-100 font-black text-[11px]'>Powers</button>
+        <button id='phoneAtlasBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-100 font-black text-[11px]'>Scans</button>
+        <button id='phoneUndoBtn' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-[11px]'>Undo</button>
+        <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-[11px]'>Home</button>
       </div>
     </div>
   </div>
@@ -76,7 +77,7 @@
       <div id='atlasScanList' class='space-y-2'></div>
     </div>
     <div id='atlasTravelPane' class='hidden p-3 overflow-y-auto space-y-2 text-xs flex-1'>
-      <div class='text-[11px] text-slate-400 pb-1'>Clean list of your TARDIS rooms and uploaded 3D worlds. Tap Warp to jump straight there, or X to remove any extra room.</div>
+      <div class='text-[11px] text-slate-400 pb-1'>Clean list of your TARDIS rooms and uploaded 3D worlds.</div>
       <div id='atlasTravelList' class='space-y-2'></div>
     </div>
   </div>
@@ -163,7 +164,7 @@
     </div>
   </div>
   <script src='./world-graph.js?v=60'></script>
-  <script type='module' src='./tardis-app.js?v=62'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=60').catch(()=>{});</script>
+  <script type='module' src='./tardis-app.js?v=63'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=63').catch(()=>{});</script>
 </body>
 </html>
