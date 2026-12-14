@@ -1,7 +1,6 @@
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-
 const CFG_KEY = 'tardis_firebase_cfg_v1';
 const DRV_TOK_KEY = 'tardis_drive_tok_v1';
 const DRV_FOLDER_NAME = 'TARDIS-OS-Vault';
@@ -13,12 +12,10 @@ const DEFAULT_CFG = {
   messagingSenderId: '482405207638',
   appId: '1:482405207638:web:1a2a944ab4d8036e1ab5f7'
 };
-
 export function createCloudVault({ onStatus, onAuthUpdate }) {
   let app = null, auth = null, db = null, user = null;
   let driveToken = sessionStorage.getItem(DRV_TOK_KEY) || '';
   let vaultFolderId = null;
-
   function getSavedConfig() {
     try { const r = localStorage.getItem(CFG_KEY); return r ? JSON.parse(r) : DEFAULT_CFG; } catch { return DEFAULT_CFG; }
   }
@@ -39,7 +36,6 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
     });
     return true;
   }
-
   async function signInGoogle() {
     if (!auth) init();
     const provider = new GoogleAuthProvider();
@@ -55,7 +51,6 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
     onStatus?.('Signed in: ' + (user?.email || 'Google'));
     return user;
   }
-
   async function signOutGoogle() {
     driveToken = ''; vaultFolderId = null;
     try { sessionStorage.removeItem(DRV_TOK_KEY); } catch {}
@@ -64,7 +59,6 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
     onAuthUpdate?.({ signedIn: false, email: '', hasDrive: false });
     onStatus?.('Signed out');
   }
-
   async function pushToFirestore(snapshot) {
     if (!db || !user) throw new Error('Sign in with Google first.');
     onStatus?.('Syncing rooms to Firebase...');
@@ -80,7 +74,6 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
     onStatus?.('Firebase Cloud Synced!');
     return true;
   }
-
   async function pullFromFirestore() {
     if (!db || !user) throw new Error('Sign in with Google first.');
     onStatus?.('Pulling TARDIS from Firebase...');
@@ -97,13 +90,33 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
       boards: bd.boardsJson ? JSON.parse(bd.boardsJson) : {}
     };
   }
-
+  // Sharded per-domain Databank sync (shared by TARDIS-OS & future standalone Scanner App!)
+  async function pushDatabankDomains(domainMap) {
+    if (!db || !user) throw new Error('Sign in with Google first.');
+    const keys = Object.keys(domainMap || {});
+    await Promise.all(keys.map(dom => setDoc(doc(db, 'users', user.uid, 'databank', dom), {
+      updatedAt: Date.now(),
+      count: (domainMap[dom] || []).length,
+      itemsJson: JSON.stringify(domainMap[dom] || [])
+    })));
+    return true;
+  }
+  async function pullDatabankDomains(domainList) {
+    if (!db || !user) throw new Error('Sign in with Google first.');
+    const out = {};
+    await Promise.all((domainList || []).map(async dom => {
+      const snap = await getDoc(doc(db, 'users', user.uid, 'databank', dom));
+      if (snap.exists() && snap.data().itemsJson) {
+        try { out[dom] = JSON.parse(snap.data().itemsJson); } catch { out[dom] = []; }
+      }
+    }));
+    return out;
+  }
   async function ensureDriveToken() {
     if (!driveToken) await signInGoogle();
     if (!driveToken) throw new Error('Google Drive token missing. Tap Sign in with Google.');
     return driveToken;
   }
-
   async function ensureVaultFolder() {
     if (vaultFolderId) return vaultFolderId;
     const tok = await ensureDriveToken();
@@ -125,7 +138,6 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
     vaultFolderId = created.id;
     return vaultFolderId;
   }
-
   async function uploadGlbToDrive(fileName, arrayBuffer) {
     const tok = await ensureDriveToken();
     const folderId = await ensureVaultFolder();
@@ -154,7 +166,6 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
     onStatus?.('Saved to 5TB Drive: ' + fileName);
     return meta.id;
   }
-
   async function downloadGlbFromDrive(fileId, label = '3D Model') {
     const tok = await ensureDriveToken();
     onStatus?.('Downloading ' + label + ' from Drive...');
@@ -165,11 +176,11 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
     if (!res.ok) throw new Error('Drive download failed (' + res.status + ')');
     return await res.arrayBuffer();
   }
-
   init();
   return {
     getSavedConfig, saveConfig, signInGoogle, signOutGoogle,
-    pushToFirestore, pullFromFirestore, uploadGlbToDrive, downloadGlbFromDrive,
+    pushToFirestore, pullFromFirestore, pushDatabankDomains, pullDatabankDomains,
+    uploadGlbToDrive, downloadGlbFromDrive,
     isSignedIn: () => !!user,
     hasDriveToken: () => !!driveToken,
     getUserEmail: () => user?.email || ''
