@@ -5,6 +5,14 @@ import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/fireb
 const CFG_KEY = 'tardis_firebase_cfg_v1';
 const DRV_TOK_KEY = 'tardis_drive_tok_v1';
 const DRV_FOLDER_NAME = 'TARDIS-OS-Vault';
+const DEFAULT_CFG = {
+  apiKey: 'AIzaSyBaAcBLfnUulVRxlGx8YKyXFQrm-fIYsms',
+  authDomain: 'skill-tree-4cffd.firebaseapp.com',
+  projectId: 'skill-tree-4cffd',
+  storageBucket: 'skill-tree-4cffd.firebasestorage.app',
+  messagingSenderId: '482405207638',
+  appId: '1:482405207638:web:1a2a944ab4d8036e1ab5f7'
+};
 
 export function createCloudVault({ onStatus, onAuthUpdate }) {
   let app = null, auth = null, db = null, user = null;
@@ -12,7 +20,7 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
   let vaultFolderId = null;
 
   function getSavedConfig() {
-    try { const r = localStorage.getItem(CFG_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
+    try { const r = localStorage.getItem(CFG_KEY); return r ? JSON.parse(r) : DEFAULT_CFG; } catch { return DEFAULT_CFG; }
   }
   function saveConfig(raw) {
     const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -22,7 +30,6 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
   }
   function init(cfgOverride) {
     const cfg = cfgOverride || getSavedConfig();
-    if (!cfg) return false;
     app = getApps().length ? getApps()[0] : initializeApp(cfg);
     auth = getAuth(app);
     db = getFirestore(app);
@@ -34,7 +41,7 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
   }
 
   async function signInGoogle() {
-    if (!auth) { if (!init()) throw new Error('Save your Firebase Config first.'); }
+    if (!auth) init();
     const provider = new GoogleAuthProvider();
     provider.addScope('https://www.googleapis.com/auth/drive.file');
     const res = await signInWithPopup(auth, provider);
@@ -105,7 +112,7 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
       headers: { Authorization: 'Bearer ' + tok }
     });
     if (r.status === 401) { driveToken = ''; throw new Error('Drive session expired — tap Sign in with Google again.'); }
-    if (!r.ok) throw new Error('Drive API error ' + r.status + ' (Enable Google Drive API in Cloud Console).');
+    if (!r.ok) throw new Error('Drive API error ' + r.status + ' (Enable Google Drive API).');
     const data = await r.json();
     if (data.files && data.files.length) { vaultFolderId = data.files[0].id; return vaultFolderId; }
     const cr = await fetch('https://www.googleapis.com/drive/v3/files', {
