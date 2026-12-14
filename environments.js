@@ -271,12 +271,13 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
       else onAction('warp_direct', cur.id);
     });
     addHBtn(0.64, 'SPIN', 'ROTATE', '#fbbf24', () => { consoleHoloSpin = !consoleHoloSpin; onSound?.(480, 0.05); });
-    roomGroup.add(holoIsland); refreshHTable();
+    if (mountBuiltin('holo_table', 'Hologram Table', holoIsland)) refreshHTable();
 
     // Police Box Doors across Console
     const targetDest = graph.getSpace(state.selectedDestId);
     const pBox = buildPoliceBox({ labelTop: 'STEP OUTSIDE', labelSub: targetDest.name, onEnter: () => onAction('enter_dest') });
-    pBox.group.position.set(0, 0, -7.75); roomGroup.add(pBox.group); interactables.push(pBox.doorHit); pokeables.push(pBox.doorHit);
+    pBox.group.position.set(0, 0, -7.75);
+    if (mountBuiltin('police_box', 'Police Box Doors', pBox.group)) { interactables.push(pBox.doorHit); pokeables.push(pBox.doorHit); }
 
     // Detailed 6-Panel Hexagonal Capaldi Console with Brass Dials & Throttle
     const consoleRoot = new THREE.Group();
