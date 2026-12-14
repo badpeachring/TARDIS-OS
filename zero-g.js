@@ -435,12 +435,14 @@ export function createZeroGSystem({ scene, playerRig, camera, onSound, onStatus 
       }
     }
 
-    // Soft Outer Space Boundary (215m radius)
-    const distFromOrigin = playerRig.position.length();
-    if (distFromOrigin > 215) {
-      v3.copy(playerRig.position).normalize();
-      playerRig.position.copy(v3).multiplyScalar(215);
-      velocity.addScaledVector(v3, -4 * dt);
+    // Soft Outer Space Boundary (640m mega-sector radius; bypass inside deep secret pockets)
+    if (playerRig.position.y > -280) {
+      const distFromOrigin = playerRig.position.length();
+      if (distFromOrigin > 640) {
+        v3.copy(playerRig.position).normalize();
+        playerRig.position.copy(v3).multiplyScalar(640);
+        velocity.addScaledVector(v3, -6 * dt);
+      }
     }
 
     if (panelGroup.visible && now - lastUiTick > 400) { lastUiTick = now; drawPowersPanel(); }
