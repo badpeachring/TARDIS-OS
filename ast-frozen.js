@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makePanelTex } from './textures.js?v=31';
-import { createSecretDoorPair, createShrinkButton } from './sector-core.js?v=70';
+import { createSecretDoorPair, createShrinkButton } from './sector-core.js?v=71';
 
 const ORIGIN = new THREE.Vector3(-280, -35, 170);
 
