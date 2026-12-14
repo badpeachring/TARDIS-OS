@@ -11,7 +11,7 @@ const PAIRS = [
 ];
 const JOINTS = [...new Set(PAIRS.flat())];
 
-export function createSkeletonHands({ playerRig, onToggleScreen, onTogglePowers }) {
+export function createSkeletonHands({ playerRig, onToggleScreen, onTogglePowers, onEmergencyAbort }) {
   const boneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.35, emissive: 0x0ea5e9, emissiveIntensity: 0.16 });
   const jointMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.6 });
   const cuffMat = new THREE.MeshStandardMaterial({ color: 0xc89643, roughness: 0.3, metalness: 0.85 });
@@ -20,6 +20,7 @@ export function createSkeletonHands({ playerRig, onToggleScreen, onTogglePowers 
   const jointGeo = new THREE.SphereGeometry(0.0068, 8, 8);
   let armBtnFace = null, armBtnRing = null, armBtnHit = null;
   let pwrBtnFace = null, pwrBtnRing = null, pwrBtnHit = null;
+  let abortBtnHit = null;
 
   function makeArm(side) {
     const root = new THREE.Group(); root.visible = false; playerRig.add(root);
@@ -42,9 +43,20 @@ export function createSkeletonHands({ playerRig, onToggleScreen, onTogglePowers 
       pwrBtnRing.rotation.x = Math.PI / 2; pwrBtnRing.position.y = 0.008; bg.add(pwrBtnRing);
       pwrBtnFace = new THREE.Mesh(new THREE.CircleGeometry(0.032, 18), new THREE.MeshBasicMaterial({ map: makePanelTex('POWERS', 'ZERO-G', '#fde047', '#1a1105'), side: THREE.DoubleSide }));
       pwrBtnFace.rotation.x = -Math.PI / 2; pwrBtnFace.position.y = 0.011; bg.add(pwrBtnFace);
-      pwrBtnHit = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
+      pwrBtnHit = new THREE.Mesh(new THREE.SphereGeometry(0.050, 10, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
       pwrBtnHit.position.y = 0.012; pwrBtnHit.userData = { isPowersToggle: true, isButton: true, onActivate: () => onTogglePowers?.() };
       bg.add(pwrBtnHit);
+
+      // Second Right-Arm Safety Button: EMERGENCY ABORT (All Powers OFF + Warp to Capaldi Room)
+      const ab = new THREE.Group(); ab.position.set(0, 0.044, 0.178);
+      ab.add(new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.036, 0.018, 16), new THREE.MeshStandardMaterial({ color: 0x26080d, roughness: 0.35, metalness: 0.8 })));
+      const abRing = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0048, 8, 20), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+      abRing.rotation.x = Math.PI / 2; abRing.position.y = 0.008; ab.add(abRing);
+      const abFace = new THREE.Mesh(new THREE.CircleGeometry(0.028, 18), new THREE.MeshBasicMaterial({ map: makePanelTex('ABORT', 'TARDIS', '#f43f5e', '#1f050a'), side: THREE.DoubleSide }));
+      abFace.rotation.x = -Math.PI / 2; abFace.position.y = 0.011; ab.add(abFace);
+      abortBtnHit = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
+      abortBtnHit.position.y = 0.012; abortBtnHit.userData = { isAbortBtn: true, isButton: true, onActivate: () => onEmergencyAbort?.() };
+      ab.add(abortBtnHit); cuffAnchor.add(ab);
     }
     cuffAnchor.add(bg); root.add(cuffAnchor);
 
@@ -126,10 +138,11 @@ export function createSkeletonHands({ playerRig, onToggleScreen, onTogglePowers 
     isTruePinch: (side) => !!arms[side]?.truePinch,
     isHandRaised: (side, headY) => !!(arms[side]?.active && (arms[side].mode === 'controller' || arms[side].wristWorld.y > headY - 0.36)),
     getArmButtonHit: () => (arms.left.active && armBtnHit ? [armBtnHit] : []),
-    getPowersButtonHit: () => (arms.right.active && pwrBtnHit ? [pwrBtnHit] : []),
+    getPowersButtonHit: () => (arms.right.active ? [pwrBtnHit, abortBtnHit].filter(Boolean) : []),
     getRightTipWorld: () => (arms.right.active ? arms.right.tipWorld : null),
     getLeftTipWorld: () => (arms.left.active ? arms.left.tipWorld : null),
     getLeftBtnWorld: (out) => (arms.left.active && armBtnHit ? armBtnHit.getWorldPosition(out) : null),
-    getRightBtnWorld: (out) => (arms.right.active && pwrBtnHit ? pwrBtnHit.getWorldPosition(out) : null)
+    getRightBtnWorld: (out) => (arms.right.active && pwrBtnHit ? pwrBtnHit.getWorldPosition(out) : null),
+    getRightAbortBtnWorld: (out) => (arms.right.active && abortBtnHit ? abortBtnHit.getWorldPosition(out) : null)
   };
 }
