@@ -90,7 +90,6 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
       boards: bd.boardsJson ? JSON.parse(bd.boardsJson) : {}
     };
   }
-  // Sharded per-domain Databank sync (shared by TARDIS-OS & future standalone Scanner App!)
   async function pushDatabankDomains(domainMap) {
     if (!db || !user) throw new Error('Sign in with Google first.');
     const keys = Object.keys(domainMap || {});
