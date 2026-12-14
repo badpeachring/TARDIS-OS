@@ -348,7 +348,7 @@ export function createZeroGSystem({ scene, playerRig, camera, onSound, onStatus 
         mTmp.identity().extractRotation(ctrl.matrixWorld);
         // Thrust fires opposite to palm/controller forward direction
         v2.set(0, 0, 1).applyMatrix4(mTmp).normalize();
-        velocity.addScaledVector(v2, 13.5 * dt);
+        velocity.addScaledVector(v2, 18.5 * playerRig.scale.x * dt);
         const cone = jetCones[side]; cone.position.copy(v1); cone.quaternion.copy(qTmp); cone.visible = true;
       });
     }
