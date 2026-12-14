@@ -519,7 +519,7 @@ renderer.domElement.addEventListener('pointerup', e => {
 async function launchXR(startInMR = false) {
   if (!navigator.xr) return alert('No VR headset detected. Tap Test on Phone (2D Mode) instead!');
   try {
-    ensureAudio(); ['officeDock', 'webhookModal', 'studioDrawer', 'atlasModal', 'cloudModal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+    ensureAudio(); ['officeDock', 'webhookModal', 'studioDrawer', 'atlasModal', 'cloudModal', 'databankModal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
     const arOk = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
     const session = await navigator.xr.requestSession(arOk ? 'immersive-ar' : 'immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'plane-detection', 'mesh-detection', 'hit-test', 'anchors'] });
     document.getElementById('launchScreen').classList.add('hidden'); document.getElementById('phoneBar').classList.add('hidden');
