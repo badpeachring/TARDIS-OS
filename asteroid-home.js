@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makePanelTex } from './textures.js?v=31';
 import { buildGalaxyBackdrop } from './galaxy-backdrop.js?v=64';
-import { buildSectorShell } from './sector-core.js?v=64';
+import { buildSectorShell } from './sector-core.js?v=65';
 
 let cachedCitadelTex = null, cachedRockTex = null, cachedSkyTex = null;
 
