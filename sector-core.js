@@ -5,7 +5,7 @@ import { buildCrashedStarliner } from './ast-wreck.js?v=66';
 
 export const SECTOR_ASTEROIDS = [
   { id: 'ast_oasis',  name: 'ALIEN OASIS',      sub: 'BIOLUMINESCENT JUNGLE', pos: [-240,  45, -190], col: '#34d399', hex: 0x34d399, built: true },
-  { id: 'ast_wreck',  name: 'CRASHED STARLINER', sub: 'DERELICT CRUISER',     pos: [ 260,  70, -160], col: '#fbbf24', hex: 0xfbbf24, built: false },
+  { id: 'ast_wreck',  name: 'CRASHED STARLINER', sub: 'DERELICT CRUISER',     pos: [ 260,  70, -160], col: '#fbbf24', hex: 0xfbbf24, built: true },
   { id: 'ast_frozen', name: 'FROZEN NIGHTMARE', sub: 'GLACIAL ABYSS',         pos: [-280, -35,  170], col: '#7dd3fc', hex: 0x7dd3fc, built: false },
   { id: 'ast_horror', name: 'HORROR CATACOMB',  sub: 'SHADOW LABYRINTH',      pos: [ 250, -55,  210], col: '#f43f5e', hex: 0xf43f5e, built: false },
   { id: 'ast_lab',    name: 'BLUE SKY LAB',     sub: 'CRATER SUPERLAB',       pos: [  30, -90, -340], col: '#22d3ee', hex: 0x22d3ee, built: false },
