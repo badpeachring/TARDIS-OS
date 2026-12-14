@@ -138,6 +138,7 @@ export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeab
       wreck.update(now, dt);
       frozen.update(now, dt);
       horror.update(now, dt);
+      lab.update(now, dt);
     }
   };
 }
