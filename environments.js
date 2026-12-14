@@ -363,6 +363,10 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     };
   }
 
+  if (space.type === 'asteroid_home') {
+    return buildAsteroidHome({ scene, roomGroup, graph, tex, buildPoliceBox, lockAlpha, sealRoomBackdrop, onAction, onSound });
+  }
+
   if (space.type === 'web_tools') {
     sealRoomBackdrop(scene, roomGroup, 0x0d0718, 0.02);
     return buildWebToolsRoom({ scene, roomGroup, graph, tex, buildPoliceBox, onAction, onSound, onMountTableMap });
