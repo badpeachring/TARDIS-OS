@@ -289,7 +289,7 @@ export function createZeroGSystem({ scene, playerRig, camera, onSound, onStatus 
         if (!grabbedWall && powers.grapple) {
           mTmp.identity().extractRotation(ctrl.matrixWorld);
           raycaster.ray.origin.copy(hPos); raycaster.ray.direction.set(0, 0, -1).applyMatrix4(mTmp).normalize();
-          const gh = raycaster.intersectObjects([roomGroup], true).filter(h => h.object.isMesh && h.distance > 1.5 && h.distance < 115);
+          const gh = raycaster.intersectObjects([roomGroup], true).filter(h => h.object.isMesh && h.distance > 1.5 && h.distance < 185);
           if (gh.length) {
             grapple.active = true; grapple.side = side; grapple.ctrl = ctrl; grapple.anchor.copy(gh[0].point);
             grapple.lastDist = hPos.distanceTo(grapple.anchor); grappleLine.visible = true;
