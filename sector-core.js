@@ -127,6 +127,7 @@ export function buildSectorShell({ roomGroup, floorMeshes, interactables, pokeab
     update: (now, dt) => {
       anim.rings.forEach((r, i) => { r.rotation.z += dt * (i % 2 === 0 ? 0.35 : -0.35); });
       if (anim.belt) anim.belt.rotation.y += dt * 0.002;
+      oasis.update(now, dt);
     }
   };
 }
