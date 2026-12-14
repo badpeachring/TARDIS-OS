@@ -48,7 +48,7 @@ const tabletSys = createTabletSystem({ graph: G, onAction: handleAction, onSound
 const roomScanner = createRoomScanner({ onStatus: setStatus }); playerRig.add(roomScanner.group);
 const holoLab = createHoloLab({ onStatus: setStatus, onSound: playTone }); scene.add(holoLab.group);
 const zeroG = createZeroGSystem({ scene, playerRig, camera, onSound: playTone, onStatus: setStatus });
-const skeletonHands = createSkeletonHands({ playerRig, onToggleScreen: () => handleAction('toggle_tablet'), onTogglePowers: () => handleAction('toggle_powers') });
+const skeletonHands = createSkeletonHands({ playerRig, onToggleScreen: () => handleAction('toggle_tablet'), onTogglePowers: () => handleAction('toggle_powers'), onEmergencyAbort: () => handleAction('emergency_abort') });
 const cloudVault = createCloudVault({
   onStatus: (m) => { setStatus(m); const el = document.getElementById('cloudLogOut'); if (el) el.textContent = m; const s2 = document.getElementById('atlasScanStatus'); if (s2) s2.textContent = m; },
   onAuthUpdate: (info) => {
