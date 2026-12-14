@@ -13,7 +13,7 @@
     { id: 'bm_scan', name: 'Scaniverse', url: 'https://scaniverse.nianticspatial.com/', color: '#a78bfa', embed: false }
   ];
   const DEFAULT_WEBHOOKS = [
-    { id: 'wh_test', name: 'Test Ping Hook', url: 'https://httpbin.org/post', method: 'POST', body: '{"source":"TARDIS-OS","event":"ping"}', color: '#4ade80' },
+    { id: 'wh_test', name: 'Test Ping Hook', url: 'https://httpbin.org/post', method: 'POST', body: JSON.stringify({ source: 'TARDIS-OS', event: 'ping' }), color: '#4ade80' },
     { id: 'wh_esp', name: 'ESP32 Relay', url: 'http://192.168.1.50/toggle', method: 'GET', body: '', color: '#38bdf8' }
   ];
   function defaultState() {
@@ -33,14 +33,14 @@
   }
   function defaultExtras() {
     return {
-      sketches: {}, props: {}, portals: {},
+      sketches: {}, props: {}, portals: {}, hiddenBuiltins: {}, builtinTransforms: {},
       bookmarks: DEFAULT_BOOKMARKS.slice(),
       webhooks: DEFAULT_WEBHOOKS.slice(),
       activeWebhookId: 'wh_test',
       tasks: [
-        { text: 'Test a live 3D Webhook Panel', done: false },
-        { text: 'Try Select, Move & Delete on room items', done: false },
-        { text: 'Press Left Y or UNDO to restore an edit', done: false },
+        { text: 'Test Phone 2D Mode & Master Screen', done: false },
+        { text: 'Select, Move or Delete any room furniture', done: false },
+        { text: 'Fire a live 3D Webhook Panel', done: false },
         { text: 'Wire ESP32-S3 HTTP endpoint', done: false }
       ]
     };
@@ -53,10 +53,11 @@
   let extras = loadJson(EXTRAS_KEY, null);
   if (!extras || !extras.sketches) extras = defaultExtras();
   if (!extras.portals) extras.portals = {};
+  if (!extras.hiddenBuiltins) extras.hiddenBuiltins = {};
+  if (!extras.builtinTransforms) extras.builtinTransforms = {};
   if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
   if (!Array.isArray(extras.webhooks) || !extras.webhooks.length) extras.webhooks = DEFAULT_WEBHOOKS.slice();
   if (!extras.activeWebhookId) extras.activeWebhookId = extras.webhooks[0].id;
-  // Ensure every existing prop and sketch has a unique ID for Select & Delete
   Object.keys(extras.props || {}).forEach(k => (extras.props[k] || []).forEach((p, i) => { if (!p.id) p.id = 'pr_' + k + '_' + i; }));
   Object.keys(extras.sketches || {}).forEach(k => (extras.sketches[k] || []).forEach((s, i) => { if (!s.id) s.id = 'sk_' + k + '_' + i; }));
   let myApps = [
@@ -69,7 +70,7 @@
   const saveExtras = () => { try { localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras)); } catch {} };
   function pushUndo() {
     try {
-      undoStack.push(JSON.stringify({ props: extras.props, sketches: extras.sketches, portals: extras.portals }));
+      undoStack.push(JSON.stringify({ props: extras.props, sketches: extras.sketches, portals: extras.portals, hiddenBuiltins: extras.hiddenBuiltins, builtinTransforms: extras.builtinTransforms }));
       if (undoStack.length > 25) undoStack.shift();
     } catch {}
   }
@@ -110,10 +111,14 @@
     addProp: (id, prop) => { pushUndo(); if (!Array.isArray(extras.props[id])) extras.props[id] = []; if (!prop.id) prop.id = 'pr_' + Date.now().toString(36); extras.props[id].push(prop); saveExtras(); return prop; },
     updateProp: (id, propId, patch) => { const arr = extras.props[id] || []; const item = arr.find(p => p.id === propId); if (!item) return false; pushUndo(); Object.assign(item, patch); saveExtras(); return true; },
     removeProp: (id, propId) => { if (!Array.isArray(extras.props[id])) return false; const b = extras.props[id].length; pushUndo(); extras.props[id] = extras.props[id].filter(p => p.id !== propId); if (extras.props[id].length !== b) { saveExtras(); return true; } undoStack.pop(); return false; },
+    isBuiltinHidden: (roomId, bid) => Array.isArray(extras.hiddenBuiltins[roomId]) && extras.hiddenBuiltins[roomId].includes(bid),
+    hideBuiltin: (roomId, bid) => { pushUndo(); if (!Array.isArray(extras.hiddenBuiltins[roomId])) extras.hiddenBuiltins[roomId] = []; if (!extras.hiddenBuiltins[roomId].includes(bid)) extras.hiddenBuiltins[roomId].push(bid); saveExtras(); },
+    getBuiltinTransform: (roomId, bid) => (extras.builtinTransforms[roomId] && extras.builtinTransforms[roomId][bid]) || null,
+    setBuiltinTransform: (roomId, bid, tr) => { pushUndo(); if (!extras.builtinTransforms[roomId]) extras.builtinTransforms[roomId] = {}; extras.builtinTransforms[roomId][bid] = { ...(extras.builtinTransforms[roomId][bid] || {}), ...tr }; saveExtras(); },
     getPortals: (id) => Array.isArray(extras.portals[id]) ? extras.portals[id] : [],
     addPortal: (id, p) => { pushUndo(); if (!Array.isArray(extras.portals[id])) extras.portals[id] = []; extras.portals[id].push(p); saveExtras(); },
     removePortal: (id, pid) => { if (!Array.isArray(extras.portals[id])) return false; const b = extras.portals[id].length; pushUndo(); extras.portals[id] = extras.portals[id].filter(p => p.id !== pid); if (extras.portals[id].length !== b) { saveExtras(); return true; } undoStack.pop(); return false; },
-    popUndo: () => { if (!undoStack.length) return false; const snap = JSON.parse(undoStack.pop()); extras.props = snap.props; extras.sketches = snap.sketches; extras.portals = snap.portals; saveExtras(); return true; },
+    popUndo: () => { if (!undoStack.length) return false; const snap = JSON.parse(undoStack.pop()); extras.props = snap.props; extras.sketches = snap.sketches; extras.portals = snap.portals; extras.hiddenBuiltins = snap.hiddenBuiltins || {}; extras.builtinTransforms = snap.builtinTransforms || {}; saveExtras(); return true; },
     getUndoCount: () => undoStack.length,
     getWebhooks: () => extras.webhooks,
     getActiveWebhook: () => extras.webhooks.find(w => w.id === extras.activeWebhookId) || extras.webhooks[0],
@@ -137,6 +142,6 @@
     },
     getTasks: () => extras.tasks,
     toggleTask: (idx) => { if (extras.tasks[idx]) { extras.tasks[idx].done = !extras.tasks[idx].done; saveExtras(); } },
-    exportSnapshot: () => { const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), state, boards, extras }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tardis-os-v56-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); }
+    exportSnapshot: () => { const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), state, boards, extras }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tardis-os-v57-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); }
   };
 })();
