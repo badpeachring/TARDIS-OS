@@ -92,7 +92,7 @@
 
   function pushUndo() {
     try {
-      undoStack.push(JSON.stringify({ props: extras.props, sketches: extras.sketches, portals: extras.portals, hiddenBuiltins: extras.hiddenBuiltins, builtinTransforms: extras.builtinTransforms }));
+      undoStack.push(JSON.stringify({ props: extras.props, sketches: extras.sketches, portals: extras.portals, hiddenBuiltins: extras.hiddenBuiltins, builtinTransforms: extras.builtinTransforms, edenPieces: extras.edenPieces }));
       if (undoStack.length > 25) undoStack.shift();
     } catch {}
   }
