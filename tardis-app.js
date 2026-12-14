@@ -29,7 +29,7 @@ renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); do
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0806);
 const mrLight = new THREE.HemisphereLight(0xfffbeb, 0x334155, 1.35); mrLight.visible = false; scene.add(mrLight);
 const mrDir = new THREE.DirectionalLight(0xffffff, 1.1); mrDir.position.set(2, 5, 3); mrDir.visible = false; scene.add(mrDir);
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 950); camera.position.set(0, 1.85, 4.4);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.02, 2600); camera.position.set(0, 1.85, 4.4);
 const playerRig = new THREE.Group(); playerRig.add(camera); scene.add(playerRig);
 const controls2d = new OrbitControls(camera, renderer.domElement); controls2d.target.set(0, 1.4, 0); controls2d.enableDamping = true;
 
