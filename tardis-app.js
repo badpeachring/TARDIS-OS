@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProceduralTextures, makePanelTex } from './textures.js?v=31';
-import { buildSpaceEnvironment } from './environments.js?v=63';
+import { buildSpaceEnvironment } from './environments.js?v=64';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
 import { createTabletSystem } from './tablet-os.js?v=59';
 import { createPortalGunModel, createPortalMesh, playPortalSound } from './portal-gun.js?v=41';
