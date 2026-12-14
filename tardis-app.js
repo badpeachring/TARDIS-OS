@@ -229,7 +229,12 @@ async function mountTableMapDiorama(targetGrp, choice) {
   disposeGroup(targetGrp);
   const buildHoloFallback = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.56, 0.06, 8), new THREE.MeshBasicMaterial({ color: 0x0ea5e9, wireframe: true })).translateY(0.04)); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.45, 6), new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true })).translateY(0.26)); targetGrp.add(g); };
   if (!choice?.dbKey) { buildHoloFallback(); return; }
-  const buf = await readAssetBuffer(choice.dbKey); if (!buf) { buildHoloFallback(); return; }
+  let buf = await readAssetBuffer(choice.dbKey);
+  const drvId = choice.dbKey === 'loft_glb' ? G.getLoftDriveId() : (G.getSpace(choice.id)?.driveFileId || '');
+  if (!buf && drvId && cloudVault.hasDriveToken()) {
+    try { buf = await cloudVault.downloadGlbFromDrive(drvId, choice.name); await saveAssetBuffer(choice.dbKey, buf); } catch {}
+  }
+  if (!buf) { buildHoloFallback(); return; }
   gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, box = new THREE.Box3().setFromObject(m), sz = Math.max(0.01, box.getSize(new THREE.Vector3()).length()), c = box.getCenter(new THREE.Vector3()), sc = 1.25 / sz; m.scale.setScalar(sc); m.position.set(-c.x * sc, -box.min.y * sc + 0.02, -c.z * sc); targetGrp.add(m); }, () => buildHoloFallback());
 }
 async function mountImportedWorld(sp) { disposeGroup(worldModelGroup); if (sp.type !== 'glb_world' || !sp.dbKey) return; const buf = await readAssetBuffer(sp.dbKey); if (!buf) return setStatus('World missing'); gltfLoader.parse(buf, '', gltf => { const m = gltf.scene, b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z); worldModelGroup.add(m); syncModelVisibility(); setStatus(sp.name + ' Ready!'); }, () => setStatus('GLB ERR')); }
