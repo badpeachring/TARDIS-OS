@@ -227,7 +227,9 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
       const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.22), new THREE.MeshBasicMaterial({ map: makePanelTex(ds.name.slice(0, 15), isSel ? 'LOCKED' : 'SELECT', ds.color, '#0a0806'), side: THREE.DoubleSide }));
       tag.position.set(fx, by + 0.25, fz); tag.rotation.y = a; treeGrp.add(tag);
     });
-    roomGroup.add(treeGrp);
+    if (!mountBuiltin('dest_tree', 'Destination Tree', treeGrp)) {
+      interactables.length = Math.max(0, interactables.length - destList.length);
+    }
 
     // Control Room Hologram Map Table (Front-Right)
     const holoIsland = new THREE.Group(); holoIsland.position.set(3.55, 0, 2.05); holoIsland.rotation.y = -0.78;
