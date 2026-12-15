@@ -1,4 +1,4 @@
-import { DOMAINS, createDatabank, parseQuickInput } from './databank-core.js?v=73';
+import { DOMAINS, createDatabank, parseQuickInput } from './databank-core.js?v=74';
 import { createGlbInspector } from './glb-inspector.js?v=73';
 
 function esc(s) {
