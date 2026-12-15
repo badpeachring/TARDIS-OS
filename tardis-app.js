@@ -332,6 +332,18 @@ async function handleAction(action, payload) {
       setPassthrough(false); playTone(880, 0.08, 'triangle'); setTimeout(() => playTone(520, 0.14, 'triangle'), 90);
       loadSpace('console_room', false); setStatus('ABORT: All Powers OFF -> Capaldi Room');
     } else if (action === 'open_atlas_2d') { if (!renderer.xr.isPresenting) openAtlasModal('scans'); else { pendingOpenAtlas = true; renderer.xr.getSession()?.end().catch(() => {}); } }
+    else if (action === 'open_blueprints_2d') { if (!renderer.xr.isPresenting) openBlueprintModal(); else { pendingOpenBp = true; renderer.xr.getSession()?.end().catch(() => {}); } }
+    else if (action === 'bp_prev' || action === 'bp_next') { const b = bpAssembler?.cycleCatalog(action === 'bp_next' ? 1 : -1); syncBpUi(); setStatus('Plan: ' + (b?.name || '')); }
+    else if (action === 'bp_spawn_1to1' || action === 'bp_spawn_mini') { await spawnSelectedBlueprint(bpAssembler?.getSelectedCatalogBp(), action === 'bp_spawn_mini' ? 'mini' : '1to1'); }
+    else if (action === 'bp_step_prev') { bpAssembler?.stepDelta(-1); syncBpUi(); }
+    else if (action === 'bp_step_next') { bpAssembler?.stepDelta(1); syncBpUi(); }
+    else if (action === 'bp_step_all') { bpAssembler?.stepDelta(0); syncBpUi(); }
+    else if (action === 'bp_explode') { bpAssembler?.adjustExplode(payload); syncBpUi(); }
+    else if (action === 'bp_xray') { bpAssembler?.toggleXray(); syncBpUi(); }
+    else if (action === 'bp_rotate') { bpAssembler?.rotateBy(Math.PI / 4); }
+    else if (action === 'bp_move_here') { const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); const isMini = bpAssembler?.getScaleMode() === 'mini'; const dist = isMini ? 1.15 : 2.4; const y = isMini ? Math.max(0.85, pos.y - 0.2) : (tabletSys.ui.passthrough ? 0 : (playerRig.position.y - (renderer.xr.isPresenting ? G.getState().settings.seatedBoost : 0))); bpAssembler?.moveTo(new THREE.Vector3(pos.x + dir.x * dist, y, pos.z + dir.z * dist), Math.atan2(-dir.x, -dir.z)); }
+    else if (action === 'bp_export_glb') { bpAssembler?.exportActiveGlb(); }
+    else if (action === 'bp_clear') { bpAssembler?.clearActive(); syncBpUi(); setStatus('Cleared 3D Blueprint'); }
     else if (action === 'spawn_scan_holo') { const sc = G.getScan(payload); if (!sc) return setStatus('Scan not found'); setStatus('Loading ' + sc.name + '...'); const buf = await loadOrDownloadBuffer(sc.dbKey, sc.driveFileId, sc.name); if (!buf) return setStatus('File missing — sign in to Drive'); holoLab.spawnGlbHologram(buf, sc.name, getSpawnPointAhead(1.05)); tabletSys.ui.activeTool = 'holo_grab'; tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); setStatus('Spawned ' + sc.name); }
     else if (action === 'enter_scan_room') { const sc = G.getScan(payload); if (!sc) return setStatus('Scan not found'); let spId = sc.spaceId; if (!spId || !G.getSpaces().some(s => s.id === spId)) { const sp = G.addImportedWorld(sc.name, sc.dbKey, sc.driveFileId); spId = sp.id; } playVworp(); setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); loadSpace(spId, false); }
     else if (action === 'delete_scan') { if (G.removeScan(payload)) { autoPushCloud(); loadSpace(G.getState().currentSpaceId, true); playTone(260, 0.08, 'sawtooth'); setStatus('Deleted scan'); } }
