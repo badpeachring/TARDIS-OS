@@ -39,7 +39,7 @@ const controls2d = new OrbitControls(camera, renderer.domElement); controls2d.ta
 const roomGroup = new THREE.Group(), worldModelGroup = new THREE.Group(), editsGroup = new THREE.Group(), portalsGroup = new THREE.Group(), measureGroup = new THREE.Group();
 scene.add(roomGroup, worldModelGroup, editsGroup, portalsGroup, measureGroup);
 
-let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false;
+let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, bpAssembler = null;
 let spawnedBoards = [], webhookButtons = [], activePortals = [], measureStartPt = null, liveSketchPts = null, liveSketchLine = null, sketchCtrl = null, portalCooldownUntil = 0;
 let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0, selectedItem = null, selectBox = null, phoneMode = false, phoneShrunk = false, atlasCat = 'all';
 
