@@ -9,8 +9,9 @@ import { createPortalGunModel, createPortalMesh, playPortalSound } from './porta
 import { createRoomScanner } from './room-scanner.js?v=50';
 import { createHoloLab } from './holo-lab.js?v=50';
 import { createSkeletonHands } from './skeleton-hands.js?v=67';
-import { createCloudVault } from './cloud-vault.js?v=73';
-import { createDatabankUI } from './databank-ui.js?v=73';
+import { createCloudVault } from './cloud-vault.js?v=74';
+import { createDatabankUI } from './databank-ui.js?v=74';
+import { createBlueprintAssembler, computeCutList, AI_BLUEPRINT_PROMPT_TEMPLATE } from './blueprint-assembler.js?v=74';
 import { createZeroGSystem } from './zero-g.js?v=71';
 import { recordSecretFound } from './sector-core.js?v=71';
 import { createEdenBuilder } from './eden-builder.js?v=72';
