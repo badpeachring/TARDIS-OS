@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProceduralTextures, makePanelTex } from './textures.js?v=31';
 import { buildSpaceEnvironment } from './environments.js?v=72';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
-import { createTabletSystem } from './tablet-os.js?v=71';
+import { createTabletSystem } from './tablet-os.js?v=74';
 import { createPortalGunModel, createPortalMesh, playPortalSound } from './portal-gun.js?v=41';
 import { createRoomScanner } from './room-scanner.js?v=50';
 import { createHoloLab } from './holo-lab.js?v=50';
