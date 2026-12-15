@@ -67,6 +67,7 @@
     if (!extras.hiddenBuiltins) extras.hiddenBuiltins = {};
     if (!extras.builtinTransforms) extras.builtinTransforms = {};
     if (!Array.isArray(extras.edenPieces)) extras.edenPieces = [];
+    if (!Array.isArray(extras.customProps)) extras.customProps = [];
     if (!Array.isArray(extras.scans)) extras.scans = [];
     if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
     if (!Array.isArray(extras.webhooks) || !extras.webhooks.length) extras.webhooks = DEFAULT_WEBHOOKS.slice();
@@ -193,6 +194,25 @@
     addEdenPiece: (piece) => { pushUndo(); if (!Array.isArray(extras.edenPieces)) extras.edenPieces = []; const item = { id: 'ed_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 99), ...piece }; extras.edenPieces.push(item); saveExtras(); return item; },
     removeEdenPiece: (id) => { if (!Array.isArray(extras.edenPieces)) return false; const b = extras.edenPieces.length; pushUndo(); extras.edenPieces = extras.edenPieces.filter(x => x.id !== id); if (extras.edenPieces.length !== b) { saveExtras(); return true; } undoStack.pop(); return false; },
     clearEdenPieces: () => { pushUndo(); extras.edenPieces = []; saveExtras(); },
+    addPresetWorld: ({ id, name, type, color }) => {
+      let ex = state.spaces.find(s => s.id === id);
+      if (!ex) { ex = { id, name, type, color: color || '#38bdf8' }; state.spaces.push(ex); }
+      state.selectedDestId = ex.id; saveState(); return ex;
+    },
+    addUrlWorld: (name, url) => {
+      const id = 'urlw_' + Date.now().toString(36);
+      const sp = { id, name: String(name || 'Remote World').slice(0, 24), type: 'glb_world', url, color: PALETTE[state.spaces.length % PALETTE.length] };
+      state.spaces.push(sp); state.selectedDestId = id; saveState(); return sp;
+    },
+    getCustomProps: () => Array.isArray(extras.customProps) ? extras.customProps : [],
+    addCustomProp: ({ name, dbKey = '', driveFileId = '', url = '', scale = 1.2 }) => {
+      if (!Array.isArray(extras.customProps)) extras.customProps = [];
+      const raw = String(name || 'Custom Prop'), noExt = raw.includes('.') ? raw.slice(0, raw.lastIndexOf('.')) : raw;
+      const clean = noExt.replace(/[_-]+/g, ' ').trim().slice(0, 22) || 'Custom Prop';
+      const item = { id: 'cp_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 99), name: clean, dbKey, driveFileId, url, scale };
+      extras.customProps.unshift(item); saveExtras(); return item;
+    },
+    removeCustomProp: (id) => { extras.customProps = (extras.customProps || []).filter(p => p.id !== id); saveExtras(); },
     getUndoCount: () => undoStack.length,
     getWebhooks: () => extras.webhooks,
     getActiveWebhook: () => extras.webhooks.find(w => w.id === extras.activeWebhookId) || extras.webhooks[0],

@@ -5,6 +5,7 @@ import { makePanelTex } from './textures.js?v=31';
 import { buildWebToolsRoom } from './web-tools-room.js?v=52';
 import { buildAsteroidHome } from './asteroid-home.js?v=71';
 import { buildEdenWorld } from './eden-world.js?v=72';
+import { buildExtraWorld } from './extra-worlds.js?v=75';
 
 export const MOODS = {
   capaldi:  { name: 'Capaldi Amber', fog: 0x0d0805, hemiTop: 0xffddb0, hemiBot: 0x1a1008, core: 0xf59e0b, accent: 0x38bdf8, rotor: 0xfbbf24, wallTint: 0xffffff },
@@ -417,6 +418,9 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
 
   if (space.type === 'eden') {
     return buildEdenWorld({ scene, roomGroup, graph, tex, buildPoliceBox, lockAlpha, onAction });
+  }
+  if (['cyber_rooftop', 'mountain_cabin', 'sky_islands', 'synthwave_grid'].includes(space.type)) {
+    return buildExtraWorld({ scene, roomGroup, space, tex, buildPoliceBox, lockAlpha, sealRoomBackdrop, onAction });
   }
   if (space.type === 'asteroid_home') {
     return buildAsteroidHome({ scene, roomGroup, graph, tex, buildPoliceBox, lockAlpha, sealRoomBackdrop, onAction, onSound });

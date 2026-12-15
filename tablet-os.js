@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PREFAB_LIST } from './prefab-catalog.js?v=75';
 function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
   const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
   const ctx = canvas.getContext('2d');
@@ -30,7 +31,7 @@ function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
 }
 export function createTabletSystem({ graph, onAction, onSound }) {
   const ui = {
-    tab: 'travel', travelPage: 0, scanPage: 0, scanFilter: 'all', visible: false, wallVisible: false, wallScale: 1.0,
+    tab: 'travel', travelPage: 0, buildPage: 0, buildCat: 'cozy', scanPage: 0, scanFilter: 'all', visible: false, wallVisible: false, wallScale: 1.0,
     passthrough: false, activeTool: 'pointer', sketchColorIdx: 0, levelActive: false,
     scanVisible: false, scanSummary: 'Tap SCAN ROOM in Passthrough', holoSummary: 'No Hologram',
     bpName: '8ft Storage Rack', bpStepText: 'Spawn 1:1 in Shop or Mini', bpScale: '1to1', bpExplodePct: 0,
@@ -60,21 +61,45 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     const activeWh = graph.getActiveWebhook();
     ctx.fillStyle = 'rgba(10, 12, 18, 0.97)'; ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = '#18130e'; ctx.fillRect(0, 0, cw, 78);
-    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v7.4 • MASTER SCREEN', 22, 46);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v7.5 • MASTER SCREEN', 22, 46);
     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 18px monospace'; ctx.fillText(ui.fps + ' FPS', 488, 46);
     drawBtn(596, 12, 190, 52, ui.passthrough ? 'TARDIS VR' : 'PASSTHRU', '', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
     drawBtn(798, 12, 206, 52, 'CLOSE [X]', '', '#f43f5e', false, () => onAction('toggle_tablet'));
     const tabs = [
       ['travel', 'TRAVEL', '#fbbf24'],
-      ['bp',     'BLUEPRINTS', '#34d399'],
-      ['scans',  'SCANS', '#22d3ee'],
-      ['edit',   'EDIT', '#4ade80'],
-      ['iron',   'HOLO LAB', '#f472b6'],
-      ['sys',    'SYS/APPS', '#a78bfa']
+      ['builds', 'BUILDS', '#34d399'],
+      ['bp',     'PLANS',  '#22d3ee'],
+      ['scans',  'SCANS',  '#38bdf8'],
+      ['edit',   'EDIT',   '#4ade80'],
+      ['iron',   'HOLO',   '#f472b6'],
+      ['sys',    'SYS',    '#a78bfa']
     ];
-    tabs.forEach(([id, lbl, col], i) => drawBtn(16 + i * 166, 90, 158, 56, lbl, '', col, ui.tab === id, () => { ui.tab = id; onSound?.(480, 0.05); drawHandTablet(); }));
+    tabs.forEach(([id, lbl, col], i) => drawBtn(16 + i * 142, 90, 136, 56, lbl, '', col, ui.tab === id, () => { ui.tab = id; onSound?.(480, 0.05); drawHandTablet(); }));
 
-    if (ui.tab === 'bp') {
+    if (ui.tab === 'builds') {
+      const cats = [['cozy', 'COZY', '#f59e0b'], ['scifi', 'SCI-FI', '#22d3ee'], ['outdoor', 'OUTDOOR', '#34d399'], ['fun', 'FUN', '#ec4899'], ['custom', 'MY .GLBS', '#f472b6']];
+      cats.forEach(([cid, cl, cc], i) => drawBtn(18 + i * 199, 158, 190, 52, cl, '', cc, ui.buildCat === cid, () => { ui.buildCat = cid; ui.buildPage = 0; onSound?.(520, 0.05); drawHandTablet(); }));
+      const list = ui.buildCat === 'custom' ? graph.getCustomProps() : PREFAB_LIST.filter(p => p.cat === ui.buildCat);
+      const pages = Math.max(1, Math.ceil(list.length / 6));
+      ui.buildPage = (ui.buildPage || 0) % pages;
+      const slice = list.slice(ui.buildPage * 6, ui.buildPage * 6 + 6);
+      if (!slice.length) {
+        ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 25px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('No custom .GLBs yet — funnel them from your phone!', cw / 2, 360);
+      } else {
+        slice.forEach((it, idx) => {
+          const col = idx % 2, row = Math.floor(idx / 2);
+          if (ui.buildCat === 'custom') {
+            drawBtn(22 + col * 496, 224 + row * 104, 480, 92, it.name.slice(0, 20), 'DROP CUSTOM .GLB', '#f472b6', false, () => onAction('spawn_custom_prop', it.id));
+          } else {
+            drawBtn(22 + col * 496, 224 + row * 104, 480, 92, it.name, it.sub, it.col, false, () => onAction('spawn_prefab', it.id));
+          }
+        });
+      }
+      drawBtn(22,  548, 480, 92, 'OPEN PHONE FUNNEL & SOURCES (2D)', '', '#34d399', false, () => onAction('open_funnel_2d'));
+      drawBtn(518, 548, 236, 92, 'UNDO LAST', graph.getUndoCount() + ' STEPS', '#fbbf24', false, () => onAction('undo_edit'));
+      drawBtn(766, 548, 236, 92, 'NEXT PAGE', 'PG ' + (ui.buildPage + 1) + '/' + pages, '#38bdf8', false, () => { ui.buildPage = (ui.buildPage + 1) % pages; onSound?.(500, 0.05); drawHandTablet(); });
+    } else if (ui.tab === 'bp') {
       ctx.fillStyle = '#071a14'; ctx.fillRect(22, 160, 980, 88);
       ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3; ctx.strokeRect(22, 160, 980, 88);
       ctx.fillStyle = '#fde047'; ctx.font = '900 26px sans-serif'; ctx.textAlign = 'left';

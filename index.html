@@ -3,8 +3,8 @@
 <head>
   <meta charset='UTF-8'>
   <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
-  <title>TARDIS OS v7.4 • 3D Blueprint Builder</title>
-  <link rel='manifest' href='manifest.json?v=74'>
+  <title>TARDIS OS v7.5 • Worlds &amp; Build Funnel</title>
+  <link rel='manifest' href='manifest.json?v=75'>
   <script src='https://cdn.tailwindcss.com'></script>
   <script type='importmap'>
   {
@@ -18,9 +18,9 @@
 </head>
 <body class='text-amber-50 font-sans'>
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
-    <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-3.5 text-center'>
+    <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-3 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.4</div>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.5</div>
         <h1 class='text-2xl font-black text-white mt-1'>Asteroid Citadel</h1>
         <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Asteroid Citadel • 0.0G</div>
       </div>
@@ -30,8 +30,9 @@
         <button id='phoneTestBtn' type='button' class='w-full py-2.5 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-black text-sm'>Test on Phone (2D Mode)</button>
       </div>
       <div class='grid grid-cols-2 gap-2 pt-2 border-t border-slate-800'>
-        <button id='bpOpenBtnLaunch' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400/30 to-cyan-400/30 border border-emerald-400/65 text-emerald-100 text-xs font-black'>📐 3D Storage Blueprints &amp; Cut Lists</button>
-        <button id='dbOpenBtnLaunch' type='button' class='col-span-2 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 text-xs font-black'>Databank ($) &amp; 3D Inspector</button>
+        <button id='fnOpenBtnLaunch' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500/35 to-emerald-500/35 border border-emerald-400/65 text-white text-xs font-black'>📱 Phone Funnel: Worlds &amp; Build Menu</button>
+        <button id='bpOpenBtnLaunch' type='button' class='py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 text-xs font-black'>📐 Blueprints</button>
+        <button id='dbOpenBtnLaunch' type='button' class='py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 text-xs font-black'>Databank ($)</button>
         <button id='atlasOpenBtn' type='button' class='py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/55 text-cyan-100 text-xs font-black'>Scans &amp; Travel</button>
         <button id='studioDrawerBtn' type='button' class='py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold'>Cloud &amp; Tools</button>
       </div>
@@ -46,11 +47,69 @@
       </div>
       <div class='grid grid-cols-6 gap-1'>
         <button id='phoneMenuBtn' type='button' class='py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[10px]'>Master</button>
-        <button id='phoneBpBtn' type='button' class='py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-[10px]'>Plans</button>
+        <button id='phoneFunnelBtn' type='button' class='py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-[10px]'>Builds</button>
+        <button id='phoneBpBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-100 font-black text-[10px]'>Plans</button>
         <button id='phonePowersBtn' type='button' class='py-2.5 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/60 text-fuchsia-100 font-black text-[10px]'>Powers</button>
-        <button id='phoneAtlasBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-100 font-black text-[10px]'>Scans</button>
         <button id='phoneUndoBtn' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-[10px]'>Undo</button>
         <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-[10px]'>Home</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHONE FUNNEL HUB MODAL (BULK .GLB INTAKE, 4 NEW WORLDS, 20 PREFABS & FREE SOURCES) -->
+  <div id='funnelModal' class='hidden fixed inset-2 z-50 rounded-2xl bg-[#070b14]/97 border border-emerald-400/60 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-3xl mx-auto my-auto max-h-[94vh]'>
+    <div class='p-2.5 border-b border-slate-800 flex items-center justify-between bg-black/60'>
+      <span class='text-xs font-black uppercase tracking-wider text-emerald-300'>📱 Phone Funnel • Worlds &amp; Pre-Built Menu</span>
+      <button id='fnCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/85 text-white text-xs font-bold'>Close</button>
+    </div>
+    <div id='fnTabsBar' class='p-2 flex gap-1.5 overflow-x-auto border-b border-slate-800 bg-black/30'></div>
+    <div id='fnStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Ready — Funnel .GLB worlds &amp; objects from your Pixel 9 straight into Quest 3!</div>
+
+    <div class='flex-1 overflow-y-auto p-3 text-xs'>
+      <!-- TAB 1: BULK .GLB & URL INTAKE -->
+      <div id='fnPane_intake' class='space-y-3'>
+        <div class='p-3 rounded-xl bg-emerald-950/30 border border-emerald-400/45 space-y-2.5'>
+          <div class='font-black text-emerald-300 text-xs uppercase'>1. Bulk Upload .GLB Files From Phone</div>
+          <div class='grid grid-cols-1 sm:grid-cols-2 gap-2'>
+            <select id='fnDestType' class='bg-black/80 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold text-xs'>
+              <option value='prop'>🪑 Add to Build Menu (Placeable Object)</option>
+              <option value='world'>🌍 Add to Travel Map (Playable World)</option>
+            </select>
+            <label class='flex items-center gap-2 px-2.5 py-2 rounded-xl bg-black/60 border border-slate-700 text-[11px] text-cyan-200 cursor-pointer'>
+              <input id='fnOptCheck' type='checkbox' checked> ⚡ Auto-Optimize Quest 3 (1024px)
+            </label>
+          </div>
+          <label class='block w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-center text-xs cursor-pointer shadow-lg'>
+            📥 Pick 1 or Multiple .GLB Files From Phone
+            <input id='fnBulkIn' type='file' accept='.glb,.gltf' multiple class='hidden'>
+          </label>
+          <div class='text-[10px] text-slate-300'>Auto-saves locally, uploads to your <b>5 TB Google Drive</b> (when signed in under Cloud &amp; Tools), and syncs to <b>Firebase</b> so Quest 3 sees everything immediately!</div>
+        </div>
+
+        <div class='p-3 rounded-xl bg-slate-900/80 border border-cyan-500/40 space-y-2'>
+          <div class='font-black text-cyan-300 text-xs uppercase'>2. Or Paste Any Direct .GLB URL (Zero Upload)</div>
+          <input id='fnUrlName' type='text' placeholder='Display Name (e.g. Cyber Chair or Sci-Fi Hangar)' class='w-full bg-black/80 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none'>
+          <input id='fnUrlLink' type='url' placeholder='https://.../model.glb' class='w-full bg-black/80 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none'>
+          <button id='fnAddUrlBtn' type='button' class='w-full py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs'>+ Add Remote .GLB to TARDIS</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: 4 INSTANT PLAYABLE WORLDS -->
+      <div id='fnPane_worlds' class='hidden space-y-2.5'>
+        <div class='text-[11px] text-slate-300'>Add any of these 4 built-in playable environments straight to your TARDIS Travel Map and start decorating them immediately:</div>
+        <div id='fnPresetWorldsList' class='space-y-2'></div>
+      </div>
+
+      <!-- TAB 3: 20 PRE-BUILT OBJECTS + CUSTOM .GLB PROPS -->
+      <div id='fnPane_builds' class='hidden space-y-2.5'>
+        <div id='fnBuildCats' class='flex gap-1.5 overflow-x-auto pb-1'></div>
+        <div id='fnBuildGrid' class='grid grid-cols-2 gap-2'></div>
+      </div>
+
+      <!-- TAB 4: CURATED FREE 3D SOURCES -->
+      <div id='fnPane_sources' class='hidden space-y-2.5'>
+        <div class='text-[11px] text-slate-300'>Browse on your Pixel 9, download any <b>.glb</b> file, then switch to <b>📥 Funnel .GLB</b> to push it straight into Quest 3:</div>
+        <div id='fnSourcesList' class='space-y-2'></div>
       </div>
     </div>
   </div>
@@ -64,9 +123,8 @@
         <button id='bpCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/85 text-white text-xs font-bold'>Close</button>
       </div>
     </div>
-    <div id='bpStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Spawn any storage rack at 1:1 in AR Shop Preview or 20% Tabletop Mode!</div>
+    <div id='bpStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Spawn any storage blueprint at 1:1 in AR Shop Preview or 20% Tabletop Mode!</div>
     <div class='flex-1 overflow-y-auto p-3 space-y-3 text-xs'>
-      <!-- Live Controls for Currently Spawned Blueprint -->
       <div id='bpActiveControls' class='hidden p-2.5 rounded-xl bg-emerald-950/35 border border-emerald-400/45 space-y-2'>
         <div class='flex items-center justify-between gap-2'>
           <div id='bpActiveTitle' class='font-black text-emerald-200 truncate'>Active Blueprint</div>
@@ -81,19 +139,15 @@
         </div>
         <pre id='bpCutListPre' class='p-2 rounded-lg bg-black/70 border border-slate-800 text-[10px] font-mono text-slate-200 whitespace-pre-wrap max-h-40 overflow-y-auto'></pre>
       </div>
-
-      <!-- Blueprint Catalog (Starter Storage Racks + Saved Custom Plans) -->
       <div class='space-y-2'>
-        <div class='text-[10px] font-black uppercase tracking-wider text-amber-300'>Saved &amp; Starter Storage Blueprints</div>
+        <div class='text-[10px] font-black uppercase tracking-wider text-amber-300'>Saved &amp; Starter Blueprints</div>
         <div id='bpCatalogList' class='space-y-2'></div>
       </div>
-
-      <!-- Paste AI Blueprint JSON -->
       <div class='p-2.5 rounded-xl bg-slate-900/80 border border-slate-700 space-y-2'>
         <div class='text-[10px] font-black uppercase tracking-wider text-cyan-300'>Paste AI-Generated Blueprint JSON</div>
-        <textarea id='bpJsonInput' rows='5' placeholder='Paste a Blueprint JSON returned by Gemini here, then tap Build & Save 3D...' class='w-full bg-black/80 border border-slate-700 rounded-xl p-2 text-[11px] font-mono text-white outline-none'></textarea>
+        <textarea id='bpJsonInput' rows='5' placeholder='Paste a Blueprint JSON returned by Gemini here, then tap Save & Spawn...' class='w-full bg-black/80 border border-slate-700 rounded-xl p-2 text-[11px] font-mono text-white outline-none'></textarea>
         <div class='grid grid-cols-2 gap-2'>
-          <button id='bpPasteSpawn1to1Btn' type='button' class='py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs'>Save &amp; Spawn 1:1 (Shop)</button>
+          <button id='bpPasteSpawn1to1Btn' type='button' class='py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs'>Save &amp; Spawn 1:1</button>
           <button id='bpPasteSpawnMiniBtn' type='button' class='py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs'>Save &amp; Spawn Mini (20%)</button>
         </div>
       </div>
@@ -113,7 +167,6 @@
     <div id='dbTabsBar' class='p-2 flex gap-1.5 overflow-x-auto border-b border-slate-800 bg-black/30'></div>
     <div id='dbStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Ready — Auto-sort &amp; Valuation Online</div>
     <input id='dbAttachGlbIn' type='file' accept='.glb,.gltf' class='hidden'>
-
     <div id='dbListPane' class='flex-1 overflow-y-auto p-2.5 space-y-2.5 text-xs'>
       <div class='flex gap-1.5'>
         <input id='dbQuickInput' type='text' placeholder='Smart Add: 4x 30A fuse 12V from Dryer $3.50 @ Shop > Bin 2' class='flex-1 bg-black/80 border border-emerald-500/45 rounded-xl px-2.5 py-2 text-xs text-white outline-none'>
@@ -127,7 +180,6 @@
       <div id='dbSalvageSources' class='hidden p-2 rounded-xl bg-cyan-950/35 border border-cyan-500/35'></div>
       <div id='dbItemsList' class='space-y-2'></div>
     </div>
-
     <div id='dbInspectorPane' class='hidden flex-1 overflow-y-auto p-2.5 space-y-2.5 text-xs'>
       <div class='flex flex-wrap gap-1.5 items-center'>
         <label class='px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer'>Load .GLB to Inspect<input id='inspLoadFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
@@ -188,7 +240,8 @@
     </div>
     <div class='p-3.5 overflow-y-auto space-y-3 text-xs'>
       <div class='grid grid-cols-2 gap-2'>
-        <button id='bpOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 border border-emerald-400/60 text-emerald-100 font-black'>📐 3D Storage Blueprints &amp; Cut Lists</button>
+        <button id='fnOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500/35 to-emerald-500/35 border border-emerald-400/60 text-white font-black'>📱 Phone Funnel: Worlds &amp; Build Menu</button>
+        <button id='bpOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 font-black'>📐 3D Storage Blueprints &amp; Cut Lists</button>
         <button id='dbOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 font-black'>Open Asset Databank ($) &amp; 3D Inspector</button>
         <button id='cloudVaultBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-sky-500/20 border border-cyan-400/55 text-cyan-100 font-black'>Cloud Vault (Firebase + 5TB Drive)</button>
         <button id='studioAtlasBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-black'>Open Scan Vault &amp; Travel Atlas</button>
@@ -264,8 +317,8 @@
       </div>
     </div>
   </div>
-  <script src='./world-graph.js?v=74'></script>
-  <script type='module' src='./tardis-app.js?v=74'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=74').catch(()=>{});</script>
+  <script src='./world-graph.js?v=75'></script>
+  <script type='module' src='./tardis-app.js?v=75'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=75').catch(()=>{});</script>
 </body>
 </html>
