@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-
 function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
   const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
   const ctx = canvas.getContext('2d');
@@ -13,9 +12,9 @@ function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
   const drawBtn = (x, y, w, h, label, sub, accent, active, fn) => {
     ctx.save(); ctx.fillStyle = active ? accent : 'rgba(18, 22, 32, 0.94)'; ctx.strokeStyle = accent; ctx.lineWidth = active ? 5 : 3;
     ctx.beginPath(); if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, 13); else ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = active ? '#09090b' : '#f8fafc'; ctx.font = '900 ' + (sub ? 22 : 24) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = active ? '#09090b' : '#f8fafc'; ctx.font = '900 ' + (w < 170 ? 19 : (sub ? 21 : 23)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(label, x + w / 2, sub ? y + h * 0.37 : y + h * 0.52);
-    if (sub) { ctx.fillStyle = active ? '#18181b' : accent; ctx.font = 'bold 16px monospace'; ctx.fillText(sub, x + w / 2, y + h * 0.73); }
+    if (sub) { ctx.fillStyle = active ? '#18181b' : accent; ctx.font = 'bold 15px monospace'; ctx.fillText(sub, x + w / 2, y + h * 0.73); }
     ctx.restore();
     if (fn) regions.push({ x, y, w, h, fn });
   };
@@ -29,13 +28,13 @@ function makeUiPanel(width, height, cw, ch, frameColor = 0xc89643) {
   };
   return { group, screen, ctx, tex, cw, ch, clearRegions, drawBtn };
 }
-
 export function createTabletSystem({ graph, onAction, onSound }) {
   const ui = {
     tab: 'travel', travelPage: 0, scanPage: 0, scanFilter: 'all', visible: false, wallVisible: false, wallScale: 1.0,
     passthrough: false, activeTool: 'pointer', sketchColorIdx: 0, levelActive: false,
     scanVisible: false, scanSummary: 'Tap SCAN ROOM in Passthrough', holoSummary: 'No Hologram',
-    selectedLabel: 'None', explodePct: 0, fps: 0, measureText: 'Scan Vault & Atlas Ready', timerSec: 1500, timerRunning: false
+    bpName: '8ft Storage Rack', bpStepText: 'Spawn 1:1 in Shop or Mini', bpScale: '1to1', bpExplodePct: 0,
+    selectedLabel: 'None', explodePct: 0, fps: 0, measureText: '3D Blueprint Builder Ready', timerSec: 1500, timerRunning: false
   };
   const SKETCH_COLORS = ['#fbbf24', '#38bdf8', '#34d399', '#fb7185', '#f8fafc'];
   const handPanel = makeUiPanel(0.72, 0.52, 1024, 750, 0xd4a046);
@@ -46,7 +45,6 @@ export function createTabletSystem({ graph, onAction, onSound }) {
   const wallRight = makeUiPanel(0.76, 0.66, 900, 780, 0x34d399); wallRight.group.position.set(0.98, 0, 0.20); wallRight.group.rotation.y = -0.34;
   wallGroup.add(wallLeft.group, wallCenter.group, wallRight.group);
   const panels = [handPanel.screen, wallLeft.screen, wallCenter.screen, wallRight.screen];
-
   function summonMainScreen(headPos, headDir, sc = 1) {
     const f = headDir.clone(); f.y = 0; if (f.lengthSq() < 0.001) f.set(0, 0, -1); f.normalize();
     handTabletGroup.scale.setScalar(sc);
@@ -56,22 +54,53 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     handTabletGroup.visible = true; ui.visible = true; drawHandTablet();
   }
   function hideMainScreen() { handTabletGroup.visible = false; ui.visible = false; }
-
   function drawHandTablet() {
     const { ctx, cw, ch, clearRegions, drawBtn, tex } = handPanel; clearRegions();
     const st = graph.getState(), curSpace = graph.getSpace(st.currentSpaceId), dest = graph.getSpace(st.selectedDestId);
     const activeWh = graph.getActiveWebhook();
     ctx.fillStyle = 'rgba(10, 12, 18, 0.97)'; ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = '#18130e'; ctx.fillRect(0, 0, cw, 78);
-    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v7.1 • MASTER SCREEN', 22, 46);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v7.4 • MASTER SCREEN', 22, 46);
     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 18px monospace'; ctx.fillText(ui.fps + ' FPS', 488, 46);
     drawBtn(596, 12, 190, 52, ui.passthrough ? 'TARDIS VR' : 'PASSTHRU', '', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
     drawBtn(798, 12, 206, 52, 'CLOSE [X]', '', '#f43f5e', false, () => onAction('toggle_tablet'));
+    const tabs = [
+      ['travel', 'TRAVEL', '#fbbf24'],
+      ['bp',     'BLUEPRINTS', '#34d399'],
+      ['scans',  'SCANS', '#22d3ee'],
+      ['edit',   'EDIT', '#4ade80'],
+      ['iron',   'HOLO LAB', '#f472b6'],
+      ['sys',    'SYS/APPS', '#a78bfa']
+    ];
+    tabs.forEach(([id, lbl, col], i) => drawBtn(16 + i * 166, 90, 158, 56, lbl, '', col, ui.tab === id, () => { ui.tab = id; onSound?.(480, 0.05); drawHandTablet(); }));
 
-    const tabs = [['travel', 'TRAVEL', '#fbbf24'], ['scans', 'SCANS', '#22d3ee'], ['edit', 'EDIT', '#4ade80'], ['iron', 'HOLO LAB', '#f472b6'], ['sys', 'SYS/APPS', '#a78bfa']];
-    tabs.forEach(([id, lbl, col], i) => drawBtn(18 + i * 199, 90, 190, 56, lbl, '', col, ui.tab === id, () => { ui.tab = id; onSound?.(480, 0.05); drawHandTablet(); }));
+    if (ui.tab === 'bp') {
+      ctx.fillStyle = '#071a14'; ctx.fillRect(22, 160, 980, 88);
+      ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3; ctx.strokeRect(22, 160, 980, 88);
+      ctx.fillStyle = '#fde047'; ctx.font = '900 26px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(String(ui.bpName || 'Storage Blueprint').slice(0, 42), 38, 196);
+      ctx.fillStyle = '#a7f3d0'; ctx.font = 'bold 18px monospace';
+      ctx.fillText(String(ui.bpStepText || '').slice(0, 66), 38, 232);
 
-    if (ui.tab === 'travel') {
+      drawBtn(22,  264, 236, 90, '< PREV PLAN', 'CYCLE LIST', '#38bdf8', false, () => onAction('bp_prev'));
+      drawBtn(270, 264, 236, 90, 'NEXT PLAN >', 'CYCLE LIST', '#38bdf8', false, () => onAction('bp_next'));
+      drawBtn(518, 264, 236, 90, 'SPAWN 1:1',   'REAL SHOP SIZE', '#34d399', ui.bpScale === '1to1', () => onAction('bp_spawn_1to1'));
+      drawBtn(766, 264, 236, 90, 'SPAWN MINI',  '20% TABLETOP', '#fbbf24', ui.bpScale === 'mini', () => onAction('bp_spawn_mini'));
+
+      drawBtn(22,  368, 236, 90, '< PREV STEP', 'BUILD ORDER', '#22d3ee', false, () => onAction('bp_step_prev'));
+      drawBtn(270, 368, 236, 90, 'NEXT STEP >', 'HIGHLIGHT', '#22d3ee', false, () => onAction('bp_step_next'));
+      drawBtn(518, 368, 236, 90, 'ALL SOLID',   'FULL VIEW', '#4ade80', false, () => onAction('bp_step_all'));
+      drawBtn(766, 368, 236, 90, 'ROTATE 45',   'ALIGN WALL', '#a78bfa', false, () => onAction('bp_rotate'));
+
+      drawBtn(22,  472, 236, 90, 'EXPLODE -',   'ASSEMBLE', '#fbbf24', false, () => onAction('bp_explode', -0.25));
+      drawBtn(270, 472, 236, 90, 'EXPLODE +',   ui.bpExplodePct + '% OPEN', '#fbbf24', ui.bpExplodePct > 0, () => onAction('bp_explode', 0.25));
+      drawBtn(518, 472, 236, 90, 'MOVE TO ME',  'PLACE HERE', '#38bdf8', false, () => onAction('bp_move_here'));
+      drawBtn(766, 472, 236, 90, 'X-RAY',       'WIREFRAME', '#f472b6', false, () => onAction('bp_xray'));
+
+      drawBtn(22,  576, 484, 78, 'OPEN 2D BLUEPRINT STUDIO & CUT LIST', '', '#34d399', false, () => onAction('open_blueprints_2d'));
+      drawBtn(518, 576, 236, 78, 'EXPORT .GLB', '3D FILE', '#a78bfa', false, () => onAction('bp_export_glb'));
+      drawBtn(766, 576, 236, 78, 'CLEAR PLAN',  'REMOVE', '#f43f5e', false, () => onAction('bp_clear'));
+    } else if (ui.tab === 'travel') {
       const allSpaces = graph.getSpaces(), pages = Math.max(1, Math.ceil(allSpaces.length / 6));
       ui.travelPage = (ui.travelPage || 0) % pages;
       allSpaces.slice(ui.travelPage * 6, ui.travelPage * 6 + 6).forEach((sp, idx) => {
@@ -159,15 +188,14 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     ctx.fillText(footer.slice(0, 68), 20, ch - 30);
     tex.needsUpdate = true;
   }
-
   function drawWallPanels() {
     const mm = String(Math.floor(ui.timerSec / 60)).padStart(2, '0'), ss = String(ui.timerSec % 60).padStart(2, '0');
     { const { ctx, cw, ch, clearRegions, drawBtn, tex } = wallLeft; clearRegions();
       ctx.fillStyle = 'rgba(8, 13, 22, 0.92)'; ctx.fillRect(0, 0, cw, ch);
       ctx.fillStyle = '#22d3ee'; ctx.font = '900 32px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('IRON MAN AR LAB', 28, 52);
-      drawBtn(28, 78, cw - 56, 84, 'SCAN ROOM 3D FLOOR PLAN', ui.scanSummary.slice(0, 26), '#22d3ee', ui.scanVisible, () => onAction('scan_room'));
-      drawBtn(28, 178, 405, 84, '+ WATCH DEMO', '14-PART MECH', '#fbbf24', false, () => onAction('spawn_watch'));
-      drawBtn(462, 178, 410, 84, '+ WEBHOOK PANEL', 'DROP IN ROOM', '#4ade80', false, () => onAction('spawn_webhook'));
+      drawBtn(28, 78, cw - 56, 84, 'SPAWN 1:1 STORAGE BLUEPRINT', ui.bpName.slice(0, 26), '#34d399', false, () => onAction('bp_spawn_1to1'));
+      drawBtn(28, 178, 405, 84, 'NEXT BUILD STEP', 'GHOST GUIDE', '#22d3ee', false, () => onAction('bp_step_next'));
+      drawBtn(462, 178, 410, 84, 'SCAN ROOM 3D', 'QUEST DEPTH', '#fbbf24', ui.scanVisible, () => onAction('scan_room'));
       drawBtn(28, 278, 405, 84, 'DELETE MODE', 'ZAP ITEMS', '#f43f5e', ui.activeTool === 'delete', () => onAction('set_tool', ui.activeTool === 'delete' ? 'pointer' : 'delete'));
       drawBtn(462, 278, 410, 84, 'UNDO EDIT', graph.getUndoCount() + ' STEPS', '#fbbf24', false, () => onAction('undo_edit'));
       ctx.fillStyle = '#fbbf24'; ctx.font = '900 50px monospace'; ctx.textAlign = 'center'; ctx.fillText(mm + ':' + ss, cw / 2, 480);
