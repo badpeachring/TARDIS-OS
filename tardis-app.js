@@ -539,7 +539,8 @@ async function launchXR(startInMR = false) {
     session.addEventListener('end', () => {
       document.getElementById('launchScreen').classList.remove('hidden');
       playerRig.position.y = 0; playerRig.scale.setScalar(1); portalGun.group.visible = false; tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); zeroG.hideAllVisuals(); edenBuilder.hidePanel(); setPassthrough(false);
-      if (pendingOpenAtlas) { pendingOpenAtlas = false; setTimeout(() => openAtlasModal('scans'), 180); }
+      if (pendingOpenBp) { pendingOpenBp = false; setTimeout(() => openBlueprintModal(), 180); }
+      else if (pendingOpenAtlas) { pendingOpenAtlas = false; setTimeout(() => openAtlasModal('scans'), 180); }
       else if (pendingOpenWh) { pendingOpenWh = false; setTimeout(() => { renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); }, 180); }
       else if (pendingAppLaunch) { const p = pendingAppLaunch; pendingAppLaunch = null; setTimeout(() => { renderOfficeDockLists(); openInOfficeDock(p.name, p.url, !!p.embed); }, 180); }
     });
