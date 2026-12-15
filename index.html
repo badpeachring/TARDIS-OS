@@ -3,8 +3,8 @@
 <head>
   <meta charset='UTF-8'>
   <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
-  <title>TARDIS OS v7.3 • Databank & 3D Inspector</title>
-  <link rel='manifest' href='manifest.json?v=73'>
+  <title>TARDIS OS v7.4 • 3D Blueprint Builder</title>
+  <link rel='manifest' href='manifest.json?v=74'>
   <script src='https://cdn.tailwindcss.com'></script>
   <script type='importmap'>
   {
@@ -18,44 +18,91 @@
 </head>
 <body class='text-amber-50 font-sans'>
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
-    <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-4 text-center'>
+    <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-3.5 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.3</div>
-        <h1 class='text-2xl font-black text-white mt-1.5'>Asteroid Citadel</h1>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.4</div>
+        <h1 class='text-2xl font-black text-white mt-1'>Asteroid Citadel</h1>
         <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Asteroid Citadel • 0.0G</div>
       </div>
-      <div class='space-y-2.5'>
-        <button id='vrBtn' type='button' class='w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg'>Enter VR (Zero-G Citadel)</button>
-        <button id='mrBtn' type='button' class='w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-sm shadow-lg'>Enter AR (Passthrough)</button>
-        <button id='phoneTestBtn' type='button' class='w-full py-3 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-black text-sm'>Test on Phone (2D Mode)</button>
+      <div class='space-y-2'>
+        <button id='vrBtn' type='button' class='w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg'>Enter VR (Zero-G Citadel)</button>
+        <button id='mrBtn' type='button' class='w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-sm shadow-lg'>Enter AR (1:1 Shop Preview)</button>
+        <button id='phoneTestBtn' type='button' class='w-full py-2.5 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-black text-sm'>Test on Phone (2D Mode)</button>
       </div>
       <div class='grid grid-cols-2 gap-2 pt-2 border-t border-slate-800'>
-        <button id='dbOpenBtnLaunch' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500/25 to-amber-500/25 border border-emerald-400/55 text-emerald-100 text-xs font-black'>Databank ($) & 3D Inspector</button>
-        <button id='atlasOpenBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/55 text-cyan-100 text-xs font-black'>Scans & Travel</button>
-        <button id='studioDrawerBtn' type='button' class='py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold'>Cloud & Tools</button>
+        <button id='bpOpenBtnLaunch' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400/30 to-cyan-400/30 border border-emerald-400/65 text-emerald-100 text-xs font-black'>📐 3D Storage Blueprints &amp; Cut Lists</button>
+        <button id='dbOpenBtnLaunch' type='button' class='col-span-2 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 text-xs font-black'>Databank ($) &amp; 3D Inspector</button>
+        <button id='atlasOpenBtn' type='button' class='py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/55 text-cyan-100 text-xs font-black'>Scans &amp; Travel</button>
+        <button id='studioDrawerBtn' type='button' class='py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold'>Cloud &amp; Tools</button>
       </div>
     </div>
   </div>
 
-  <div id='phoneBar' class='hidden fixed inset-x-0 bottom-0 z-20 p-2.5 bg-black/85 border-t border-amber-400/35 backdrop-blur-md'>
+  <div id='phoneBar' class='hidden fixed inset-x-0 bottom-0 z-20 p-2 bg-black/85 border-t border-amber-400/35 backdrop-blur-md'>
     <div class='max-w-lg mx-auto space-y-1.5'>
       <div class='flex items-center justify-between text-[11px] px-1'>
         <span id='phoneStatus' class='font-mono text-cyan-300 truncate'>2D Phone Mode • Drag to look</span>
         <span id='phoneToolPill' class='px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-black text-[10px] shrink-0'>POINTER</span>
       </div>
-      <div class='grid grid-cols-5 gap-1.5'>
-        <button id='phoneMenuBtn' type='button' class='py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[11px]'>Master</button>
-        <button id='phonePowersBtn' type='button' class='py-2.5 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/60 text-fuchsia-100 font-black text-[11px]'>Powers</button>
-        <button id='phoneAtlasBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-100 font-black text-[11px]'>Scans</button>
-        <button id='phoneUndoBtn' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-[11px]'>Undo</button>
-        <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-[11px]'>Home</button>
+      <div class='grid grid-cols-6 gap-1'>
+        <button id='phoneMenuBtn' type='button' class='py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[10px]'>Master</button>
+        <button id='phoneBpBtn' type='button' class='py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-[10px]'>Plans</button>
+        <button id='phonePowersBtn' type='button' class='py-2.5 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/60 text-fuchsia-100 font-black text-[10px]'>Powers</button>
+        <button id='phoneAtlasBtn' type='button' class='py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-100 font-black text-[10px]'>Scans</button>
+        <button id='phoneUndoBtn' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-[10px]'>Undo</button>
+        <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-[10px]'>Home</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D BLUEPRINT STUDIO & CUT-LIST MODAL -->
+  <div id='blueprintModal' class='hidden fixed inset-2 z-50 rounded-2xl bg-[#070d12]/97 border border-emerald-400/60 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-3xl mx-auto my-auto max-h-[94vh]'>
+    <div class='p-2.5 border-b border-slate-800 flex items-center justify-between bg-black/60'>
+      <span class='text-xs font-black uppercase tracking-wider text-emerald-300'>📐 3D Blueprint Assembler &amp; Cut Lists</span>
+      <div class='flex gap-1.5'>
+        <button id='bpCopyPromptBtn' type='button' class='px-2.5 py-1 rounded-lg bg-cyan-500/25 border border-cyan-400/55 text-cyan-200 text-[10px] font-black'>Copy AI Designer Prompt</button>
+        <button id='bpCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/85 text-white text-xs font-bold'>Close</button>
+      </div>
+    </div>
+    <div id='bpStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Spawn any storage rack at 1:1 in AR Shop Preview or 20% Tabletop Mode!</div>
+    <div class='flex-1 overflow-y-auto p-3 space-y-3 text-xs'>
+      <!-- Live Controls for Currently Spawned Blueprint -->
+      <div id='bpActiveControls' class='hidden p-2.5 rounded-xl bg-emerald-950/35 border border-emerald-400/45 space-y-2'>
+        <div class='flex items-center justify-between gap-2'>
+          <div id='bpActiveTitle' class='font-black text-emerald-200 truncate'>Active Blueprint</div>
+          <button id='bpCopyCutBtn' type='button' class='px-2 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-[10px] shrink-0'>Copy Cut List</button>
+        </div>
+        <div id='bpActiveStepInfo' class='text-[11px] font-mono text-cyan-300'></div>
+        <div class='grid grid-cols-4 gap-1.5'>
+          <button id='bpStepPrevBtn' type='button' class='py-1.5 rounded-lg bg-slate-900 border border-cyan-400/50 text-cyan-200 font-bold text-[11px]'>&lt; Step</button>
+          <button id='bpStepNextBtn' type='button' class='py-1.5 rounded-lg bg-cyan-400 text-slate-950 font-black text-[11px]'>Step &gt;</button>
+          <button id='bpExplodeToggleBtn' type='button' class='py-1.5 rounded-lg bg-amber-500/25 border border-amber-400/50 text-amber-200 font-bold text-[11px]'>Explode</button>
+          <button id='bpExportGlbBtn' type='button' class='py-1.5 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/50 text-fuchsia-200 font-bold text-[11px]'>.GLB</button>
+        </div>
+        <pre id='bpCutListPre' class='p-2 rounded-lg bg-black/70 border border-slate-800 text-[10px] font-mono text-slate-200 whitespace-pre-wrap max-h-40 overflow-y-auto'></pre>
+      </div>
+
+      <!-- Blueprint Catalog (Starter Storage Racks + Saved Custom Plans) -->
+      <div class='space-y-2'>
+        <div class='text-[10px] font-black uppercase tracking-wider text-amber-300'>Saved &amp; Starter Storage Blueprints</div>
+        <div id='bpCatalogList' class='space-y-2'></div>
+      </div>
+
+      <!-- Paste AI Blueprint JSON -->
+      <div class='p-2.5 rounded-xl bg-slate-900/80 border border-slate-700 space-y-2'>
+        <div class='text-[10px] font-black uppercase tracking-wider text-cyan-300'>Paste AI-Generated Blueprint JSON</div>
+        <textarea id='bpJsonInput' rows='5' placeholder='Paste a Blueprint JSON returned by Gemini here, then tap Build & Save 3D...' class='w-full bg-black/80 border border-slate-700 rounded-xl p-2 text-[11px] font-mono text-white outline-none'></textarea>
+        <div class='grid grid-cols-2 gap-2'>
+          <button id='bpPasteSpawn1to1Btn' type='button' class='py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs'>Save &amp; Spawn 1:1 (Shop)</button>
+          <button id='bpPasteSpawnMiniBtn' type='button' class='py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs'>Save &amp; Spawn Mini (20%)</button>
+        </div>
       </div>
     </div>
   </div>
 
   <div id='databankModal' class='hidden fixed inset-2 z-50 rounded-2xl bg-[#070b14]/97 border border-emerald-400/55 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-3xl mx-auto my-auto max-h-[94vh]'>
     <div class='p-2.5 border-b border-slate-800 flex items-center justify-between bg-black/60'>
-      <span class='text-xs font-black uppercase tracking-wider text-emerald-300'>Asset Databank ($) & 3D Inspector</span>
+      <span class='text-xs font-black uppercase tracking-wider text-emerald-300'>Asset Databank ($) &amp; 3D Inspector</span>
       <div class='flex gap-1.5'>
         <button id='dbCopyAiBtn' type='button' class='px-2 py-1 rounded-lg bg-cyan-500/25 border border-cyan-400/55 text-cyan-200 text-[10px] font-black'>Copy for AI</button>
         <button id='dbExportCsvBtn' type='button' class='px-2 py-1 rounded-lg bg-amber-500/25 border border-amber-400/55 text-amber-200 text-[10px] font-black'>CSV</button>
@@ -64,7 +111,7 @@
     </div>
     <div id='dbValuationStrip' class='p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5 border-b border-slate-800 bg-black/40'></div>
     <div id='dbTabsBar' class='p-2 flex gap-1.5 overflow-x-auto border-b border-slate-800 bg-black/30'></div>
-    <div id='dbStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Ready — Auto-sort & Valuation Online</div>
+    <div id='dbStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Ready — Auto-sort &amp; Valuation Online</div>
     <input id='dbAttachGlbIn' type='file' accept='.glb,.gltf' class='hidden'>
 
     <div id='dbListPane' class='flex-1 overflow-y-auto p-2.5 space-y-2.5 text-xs'>
@@ -106,7 +153,7 @@
 
   <div id='atlasModal' class='hidden fixed inset-3 z-50 rounded-2xl bg-[#090d16]/95 border border-cyan-400/55 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-2xl mx-auto my-auto max-h-[88vh]'>
     <div class='p-3 border-b border-slate-800 flex items-center justify-between bg-black/50'>
-      <span class='text-xs font-black uppercase tracking-wider text-cyan-300'>Scan Vault & Travel Atlas</span>
+      <span class='text-xs font-black uppercase tracking-wider text-cyan-300'>Scan Vault &amp; Travel Atlas</span>
       <button id='atlasCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/80 text-white text-xs font-bold'>Close</button>
     </div>
     <div class='p-2.5 border-b border-slate-800 grid grid-cols-2 gap-2 bg-black/30'>
@@ -136,16 +183,17 @@
 
   <div id='studioDrawer' class='hidden fixed inset-3 z-40 rounded-2xl bg-[#090d16]/95 border border-cyan-400/50 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-lg mx-auto my-auto max-h-[86vh]'>
     <div class='p-3 border-b border-slate-800 flex items-center justify-between bg-black/50'>
-      <span class='text-xs font-black uppercase tracking-wider text-cyan-300'>Cloud & Tools</span>
+      <span class='text-xs font-black uppercase tracking-wider text-cyan-300'>Cloud &amp; Tools</span>
       <button id='studioCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600/80 text-white text-xs font-bold'>Close</button>
     </div>
     <div class='p-3.5 overflow-y-auto space-y-3 text-xs'>
       <div class='grid grid-cols-2 gap-2'>
-        <button id='dbOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-400/55 text-emerald-100 font-black'>Open Asset Databank ($) & 3D Inspector</button>
-        <button id='cloudVaultBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-sky-500/30 to-emerald-500/30 border border-cyan-400/60 text-cyan-100 font-black'>Cloud Vault (Firebase + 5TB Drive)</button>
-        <button id='studioAtlasBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-black'>Open Scan Vault & Travel Atlas</button>
+        <button id='bpOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 border border-emerald-400/60 text-emerald-100 font-black'>📐 3D Storage Blueprints &amp; Cut Lists</button>
+        <button id='dbOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 font-black'>Open Asset Databank ($) &amp; 3D Inspector</button>
+        <button id='cloudVaultBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-sky-500/20 border border-cyan-400/55 text-cyan-100 font-black'>Cloud Vault (Firebase + 5TB Drive)</button>
+        <button id='studioAtlasBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-black'>Open Scan Vault &amp; Travel Atlas</button>
         <button id='webhookModalBtn' type='button' class='py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-black'>Webhooks Manager</button>
-        <button id='officeDockBtn' type='button' class='py-2.5 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-200 font-black'>My Apps & Web</button>
+        <button id='officeDockBtn' type='button' class='py-2.5 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-200 font-black'>My Apps &amp; Web</button>
         <button id='webToolsBtn2d' type='button' class='py-2.5 rounded-xl bg-pink-500/20 border border-pink-400/50 text-pink-200 font-bold'>Web Tools Loft</button>
         <button id='exportBtn2d' type='button' class='py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-bold'>Export Backup JSON</button>
       </div>
@@ -203,7 +251,7 @@
     <div class='flex-1 grid grid-cols-1 md:grid-cols-12 min-h-0'>
       <div class='md:col-span-4 border-r border-slate-800 p-3 overflow-y-auto space-y-3 bg-black/30'>
         <div><div class='text-[10px] font-black uppercase tracking-wider text-emerald-300 mb-1.5'>My App Forge Apps (Run Live)</div><div id='dockAppsList' class='grid grid-cols-2 gap-1.5'></div></div>
-        <div><div class='text-[10px] font-black uppercase tracking-wider text-amber-300 mb-1.5'>Saved Websites & 3D Libraries</div><div id='dockSitesList' class='space-y-1.5'></div></div>
+        <div><div class='text-[10px] font-black uppercase tracking-wider text-amber-300 mb-1.5'>Saved Websites &amp; 3D Libraries</div><div id='dockSitesList' class='space-y-1.5'></div></div>
         <div class='pt-2 border-t border-slate-800 space-y-1.5'>
           <div class='text-[10px] font-black uppercase tracking-wider text-cyan-300'>+ Save New Site</div>
           <input id='newSiteName' type='text' placeholder='Label' class='w-full bg-black/70 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none'>
@@ -216,8 +264,8 @@
       </div>
     </div>
   </div>
-  <script src='./world-graph.js?v=73'></script>
-  <script type='module' src='./tardis-app.js?v=73'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=73').catch(()=>{});</script>
+  <script src='./world-graph.js?v=74'></script>
+  <script type='module' src='./tardis-app.js?v=74'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=74').catch(()=>{});</script>
 </body>
 </html>
