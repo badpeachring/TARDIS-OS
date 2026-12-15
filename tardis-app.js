@@ -555,7 +555,95 @@ window.addEventListener('resize', () => { camera.aspect = window.innerWidth / wi
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tipW = new THREE.Vector3(), localPt = new THREE.Vector3(), btnW = new THREE.Vector3(), anchorW = new THREE.Vector3(), headW = new THREE.Vector3(), qTmp = new THREE.Quaternion(), eulTmp = new THREE.Euler();
 let lastNow = performance.now(), frames = 0, lastFps = lastNow, lastPoke = 0, lastArmTap = 0, lastPwrTap = 0, snapLatched = false, xBtnLatched = false, yBtnLatched = false, aBtnLatched = false, bBtnLatched = false;
-createDatabankUI({ cloudVault, readAssetBuffer, saveAssetBuffer, onStatus: setStatus, onSpawnHoloBuffer: (buf, name) => { setPhoneMode(true); holoLab.spawnGlbHologram(buf, name, getSpawnPointAhead(1.05)); tabletSys.ui.activeTool = 'holo_grab'; setStatus('Spawned ' + name); }, onEnterWorldBuffer: (buf, name, key, fid) => { setPhoneMode(true); const sp = G.addImportedWorld(name, key, fid || ''); playVworp(); setPassthrough(false); loadSpace(sp.id, false); } });
+const databankUI = createDatabankUI({ cloudVault, readAssetBuffer, saveAssetBuffer, onStatus: setStatus, onSpawnHoloBuffer: (buf, name) => { setPhoneMode(true); holoLab.spawnGlbHologram(buf, name, getSpawnPointAhead(1.05)); tabletSys.ui.activeTool = 'holo_grab'; setStatus('Spawned ' + name); }, onEnterWorldBuffer: (buf, name, key, fid) => { setPhoneMode(true); const sp = G.addImportedWorld(name, key, fid || ''); playVworp(); setPassthrough(false); loadSpace(sp.id, false); } });
+bpAssembler = createBlueprintAssembler({ scene, databank: databankUI.db, readAssetBuffer, cloudVault, onSound: playTone, onStatus: setStatus, onSyncCloud: () => { if (cloudVault.isSignedIn()) cloudVault.pushDatabankDomains(databankUI.db.exportDomainMap()).catch(() => {}); } });
+function syncBpUi() {
+  const act = bpAssembler.getActive(), sel = bpAssembler.getSelectedCatalogBp();
+  tabletSys.ui.bpName = (act || sel)?.name || 'Storage Blueprint';
+  tabletSys.ui.bpStepText = act ? bpAssembler.getStepSummary() : (sel?.summary || 'Tap SPAWN 1:1 or MINI');
+  tabletSys.ui.bpScale = bpAssembler.getScaleMode();
+  tabletSys.ui.bpExplodePct = bpAssembler.getExplodePct();
+  tabletSys.redrawAll();
+  const actBox = document.getElementById('bpActiveControls');
+  if (actBox) {
+    actBox.classList.toggle('hidden', !act);
+    if (act) {
+      const cut = computeCutList(act);
+      document.getElementById('bpActiveTitle').textContent = act.name + ' (' + (bpAssembler.getScaleMode() === 'mini' ? '20% Mini' : '1:1 Life-Size') + ')';
+      document.getElementById('bpActiveStepInfo').textContent = bpAssembler.getStepSummary();
+      document.getElementById('bpCutListPre').textContent = cut.text;
+    }
+  }
+}
+async function spawnSelectedBlueprint(bp, scaleMode = '1to1') {
+  if (!bp) return;
+  const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize();
+  let spawnPos;
+  if (renderer.xr.isPresenting) {
+    const dist = scaleMode === 'mini' ? 1.15 : 2.4;
+    const floorY = tabletSys.ui.passthrough ? 0 : (playerRig.position.y - G.getState().settings.seatedBoost);
+    spawnPos = new THREE.Vector3(pos.x + dir.x * dist, scaleMode === 'mini' ? Math.max(0.85, pos.y - 0.25) : floorY, pos.z + dir.z * dist);
+  } else {
+    spawnPos = new THREE.Vector3(0, 0.05, 16);
+  }
+  const res = await bpAssembler.spawnBlueprint(bp, { spawnPos, rotY: renderer.xr.isPresenting ? Math.atan2(-dir.x, -dir.z) : 0, scaleMode });
+  if (!renderer.xr.isPresenting && res) {
+    const rad = Math.max(1.2, res.size.length() * 1.15);
+    controls2d.target.copy(res.center);
+    camera.position.set(res.center.x + rad * 0.65, res.center.y + rad * 0.45, res.center.z + rad * 0.95);
+  }
+  syncBpUi();
+}
+function renderBlueprintCatalog() {
+  const listEl = document.getElementById('bpCatalogList'); if (!listEl) return;
+  listEl.innerHTML = '';
+  bpAssembler.getAllBlueprints().forEach(bp => {
+    const cut = computeCutList(bp);
+    const card = document.createElement('div'); card.className = 'p-2.5 rounded-xl bg-black/65 border border-slate-700 space-y-1.5';
+    const info = document.createElement('div');
+    info.innerHTML = '<div class=font-black text-white text-xs>' + bp.name + '</div><div class=text-[10px] text-slate-300>' + (bp.summary || '') + '</div><div class=text-[10px] font-mono text-emerald-300 mt-0.5>' + bp.parts.length + ' parts' + (cut.lumber8ft ? (' • ~' + cut.lumber8ft + 'x 8ft lumber') : '') + (cut.plySheets ? (' • ~' + cut.plySheets + 'x 4x8 ply') : '') + '</div>';
+    const row = document.createElement('div'); row.className = 'flex flex-wrap gap-1.5 pt-1';
+    const mk = (t, c, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'px-2.5 py-1 rounded-lg text-[10px] font-black ' + c; b.textContent = t; b.onclick = fn; return b; };
+    row.append(
+      mk('Spawn 1:1', 'bg-emerald-400 text-slate-950', async () => { document.getElementById('blueprintModal').classList.add('hidden'); setPhoneMode(true); await spawnSelectedBlueprint(bp, '1to1'); }),
+      mk('Mini 20%', 'bg-amber-400 text-slate-950', async () => { document.getElementById('blueprintModal').classList.add('hidden'); setPhoneMode(true); await spawnSelectedBlueprint(bp, 'mini'); }),
+      mk('Cut List', 'bg-cyan-500/25 border border-cyan-400/50 text-cyan-200', async () => { await spawnSelectedBlueprint(bp, '1to1'); })
+    );
+    if (!String(bp.id || '').startsWith('bp_starter_')) row.append(mk('Del', 'bg-rose-950 border border-rose-500/50 text-rose-300 ml-auto', async () => { await bpAssembler.deleteBlueprint(bp.id); renderBlueprintCatalog(); }));
+    card.append(info, row); listEl.appendChild(card);
+  });
+  syncBpUi();
+}
+async function openBlueprintModal() {
+  await bpAssembler.reloadSaved();
+  document.getElementById('studioDrawer')?.classList.add('hidden');
+  document.getElementById('blueprintModal')?.classList.remove('hidden');
+  renderBlueprintCatalog();
+}
+async function handlePasteBlueprint(scaleMode) {
+  const raw = document.getElementById('bpJsonInput')?.value.trim(); if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    const saved = await bpAssembler.saveBlueprintToDatabank(parsed);
+    document.getElementById('bpJsonInput').value = '';
+    document.getElementById('blueprintModal').classList.add('hidden');
+    setPhoneMode(true);
+    await spawnSelectedBlueprint(saved, scaleMode);
+    renderBlueprintCatalog();
+  } catch (e) { document.getElementById('bpStatusLine').textContent = 'Blueprint JSON Error: ' + e.message; }
+}
+document.getElementById('bpOpenBtnLaunch')?.addEventListener('click', openBlueprintModal);
+document.getElementById('bpOpenBtnStudio')?.addEventListener('click', openBlueprintModal);
+document.getElementById('phoneBpBtn')?.addEventListener('click', openBlueprintModal);
+document.getElementById('bpCloseBtn')?.addEventListener('click', () => document.getElementById('blueprintModal').classList.add('hidden'));
+document.getElementById('bpCopyPromptBtn')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(AI_BLUEPRINT_PROMPT_TEMPLATE); document.getElementById('bpStatusLine').textContent = 'Copied AI Storage Designer Prompt! Paste it to Gemini.'; } catch { prompt('Copy AI Prompt:', AI_BLUEPRINT_PROMPT_TEMPLATE); } });
+document.getElementById('bpCopyCutBtn')?.addEventListener('click', async () => { const a = bpAssembler.getActive(); if (!a) return; const t = computeCutList(a).text; try { await navigator.clipboard.writeText(t); document.getElementById('bpStatusLine').textContent = 'Copied Cut & Shopping List to clipboard!'; } catch { prompt('Cut List:', t); } });
+document.getElementById('bpStepPrevBtn')?.addEventListener('click', () => { bpAssembler.stepDelta(-1); syncBpUi(); });
+document.getElementById('bpStepNextBtn')?.addEventListener('click', () => { bpAssembler.stepDelta(1); syncBpUi(); });
+document.getElementById('bpExplodeToggleBtn')?.addEventListener('click', () => { bpAssembler.adjustExplode(bpAssembler.getExplodePct() > 0 ? -1 : 0.65); syncBpUi(); });
+document.getElementById('bpExportGlbBtn')?.addEventListener('click', () => bpAssembler.exportActiveGlb());
+document.getElementById('bpPasteSpawn1to1Btn')?.addEventListener('click', () => handlePasteBlueprint('1to1'));
+document.getElementById('bpPasteSpawnMiniBtn')?.addEventListener('click', () => handlePasteBlueprint('mini'));
 loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);
 
