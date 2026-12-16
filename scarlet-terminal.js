@@ -636,6 +636,15 @@ Include ONLY the ops needed. For any custom 3D object, structure, particle storm
   $('gtFloatBtn')?.addEventListener('click', toggleHud);
   $('gtCloseBtn')?.addEventListener('click', () => openHud(false));
   $('gtMicBtn')?.addEventListener('click', toggleVoiceCapture);
+  $('gtPasteBtn')?.addEventListener('click', async () => {
+    try {
+      const clip = (await navigator.clipboard.readText() || '').trim();
+      if (!clip) return pushLog('CLIP', 'Clipboard is empty — copy a Google Note first.', '#fbbf24');
+      const inp = $('gtCmdIn');
+      if (inp) { inp.value = (inp.value ? inp.value + ' ' : '') + clip.replace(/\r?\n+/g, ' | '); inp.focus(); }
+      pushLog('CLIP', 'Pasted ' + clip.length + ' chars from clipboard — tap EXEC.', '#34d399');
+    } catch { pushLog('CLIP', 'Clipboard blocked — long-press input box and tap Paste.', '#fbbf24'); }
+  });
   $('gtWakeBtn')?.addEventListener('click', toggleWakeWord);
   $('gtHoloBtn')?.addEventListener('click', () => toggleHolo());
   $('gtXrayBtn')?.addEventListener('click', () => toggleXray());

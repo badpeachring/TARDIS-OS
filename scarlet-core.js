@@ -320,7 +320,7 @@ export function createScarletCore({ graph, materials, terrain, studio = null, ar
     const tSel = $('scPaintTarget');
     if (tSel) {
       const sk = getSpaceKey();
-      const props = graph.getSpaceEdits(sk)?.props || [];
+      const props = (graph.getProps ? graph.getProps(sk) : (graph.getSpaceEdits?.(sk)?.props || [])) || [];
       tSel.innerHTML = `<option value='all_props'>🪑 All Placed Objects in Room</option><option value='terrain'>🏔️ Sculpted Terrain Surface</option><option value='bunkers'>🕳️ Underground Bunker Walls</option><option value='world_glb'>🌍 Imported .GLB World</option>` +
         props.map(p => `<option value='prop:${p.id}'>📦 Prop: ${(p.name || p.prefabId || p.type || 'Item').slice(0, 22)}</option>`).join('');
     }
@@ -387,6 +387,15 @@ export function createScarletCore({ graph, materials, terrain, studio = null, ar
   $('scSendBtn')?.addEventListener('click', () => { const v = $('scChatIn')?.value; if ($('scChatIn')) $('scChatIn').value = ''; sendPrompt(v); });
   $('scChatIn')?.addEventListener('keydown', e => { if (e.key === 'Enter') { const v = $('scChatIn').value; $('scChatIn').value = ''; sendPrompt(v); } });
   $('scMicBtn')?.addEventListener('click', startVoiceInput);
+  $('scPasteBtn')?.addEventListener('click', async () => {
+    try {
+      const clip = (await navigator.clipboard.readText() || '').trim();
+      if (!clip) return setStatus('Clipboard is empty — copy a Google Note first.');
+      const inp = $('scChatIn');
+      if (inp) { inp.value = (inp.value ? inp.value + ' ' : '') + clip.replace(/\r?\n+/g, ' | '); inp.focus(); }
+      setStatus('📋 Pasted ' + clip.length + ' chars from clipboard — tap Send!');
+    } catch { setStatus('Clipboard blocked — long-press the text box and tap Paste.'); }
+  });
   $('scClearChatBtn')?.addEventListener('click', () => { history = []; saveChat(); renderMessages(); });
 
   document.querySelectorAll('[data-sc-quick]').forEach(b => b.addEventListener('click', () => { mode = 'build'; renderModeBar(); sendPrompt(b.dataset.scQuick); }));

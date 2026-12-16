@@ -91,7 +91,7 @@ export function createScarletStudio({ graph, cloudVault, saveAssetBuffer, getSpa
 
   function saveCurrentRoomAsGroup(groupName) {
     const sk = getSpaceKey();
-    const props = (graph.getSpaceEdits(sk)?.props || []).filter(p => p.type === 'prefab' || p.type === 'glb_prop');
+    const props = ((graph.getProps ? graph.getProps(sk) : (graph.getSpaceEdits?.(sk)?.props || [])) || []).filter(p => p.type === 'prefab' || p.type === 'glb_prop');
     if (!props.length) { setStatus('Drop at least 1 Build Menu object in this room before grouping.'); return null; }
     let cx = 0, cy = 0, cz = 0;
     props.forEach(p => { cx += p.pos[0]; cy += p.pos[1]; cz += p.pos[2]; });
