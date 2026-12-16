@@ -439,7 +439,7 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
     wf.rotation.x = -Math.PI / 2; wf.position.y = -0.02; roomGroup.add(wf); floorMeshes.push(wf);
     const pBox = buildPoliceBox({ labelTop: 'ENTER TARDIS', labelSub: 'Console Room', onEnter: () => onAction('return_tardis') });
     pBox.group.position.set(0, 0, 4.8); pBox.group.rotation.y = Math.PI; roomGroup.add(pBox.group); interactables.push(pBox.doorHit); pokeables.push(pBox.doorHit);
-    return { interactables, pokeables, floorMeshes, chalkboards, spawn: new THREE.Vector3(0, 0, 1.6), bounds: { minR: 0, maxR: 28 }, update: () => {} };
+    return { interactables, pokeables, floorMeshes, chalkboards, isFreeRoamSpace: !!space.isHeavy, spawn: new THREE.Vector3(0, 0, 1.6), bounds: { minR: 0, maxR: space.isHeavy ? 360 : 180 }, update: () => {} };
   }
 
   if (space.type === 'park') {

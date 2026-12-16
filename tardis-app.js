@@ -13,13 +13,15 @@ import { createCloudVault } from './cloud-vault.js?v=74';
 import { createDatabankUI } from './databank-ui.js?v=74';
 import { createBlueprintAssembler, computeCutList, AI_BLUEPRINT_PROMPT_TEMPLATE } from './blueprint-assembler.js?v=74';
 import { buildPrefabMesh, getPrefabMeta } from './prefab-catalog.js?v=75';
-import { createFunnelHub } from './funnel-hub.js?v=75';
+import { createFunnelHub } from './funnel-hub.js?v=82';
 import { createScarletMaterials } from './scarlet-materials.js?v=76';
 import { createScarletTerrain } from './scarlet-terrain.js?v=76';
 import { createScarletCore } from './scarlet-core.js?v=78';
 import { createScarletStudio } from './scarlet-studio.js?v=78';
 import { createScarletArchitect } from './scarlet-architect.js?v=78';
 import { createScarletTerminal } from './scarlet-terminal.js?v=80';
+import { createHeavyWorldLoader } from './heavy-world.js?v=82';
+import { createOneRingHub } from './one-ring.js?v=82';
 import { createZeroGSystem } from './zero-g.js?v=71';
 import { recordSecretFound } from './sector-core.js?v=71';
 import { createEdenBuilder } from './eden-builder.js?v=72';
@@ -47,7 +49,7 @@ const controls2d = new OrbitControls(camera, renderer.domElement); controls2d.ta
 const roomGroup = new THREE.Group(), worldModelGroup = new THREE.Group(), editsGroup = new THREE.Group(), portalsGroup = new THREE.Group(), measureGroup = new THREE.Group();
 scene.add(roomGroup, worldModelGroup, editsGroup, portalsGroup, measureGroup);
 
-let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, pendingOpenFunnel = false, pendingOpenScarlet = false, bpAssembler = null, funnelHub = null, scarletMaterials = null, scarletTerrain = null, scarletStudio = null, scarletArchitect = null, scarletCore = null, scarletTerminal = null;
+let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, pendingOpenFunnel = false, pendingOpenScarlet = false, bpAssembler = null, funnelHub = null, scarletMaterials = null, scarletTerrain = null, scarletStudio = null, scarletArchitect = null, scarletCore = null, scarletTerminal = null, heavyWorld = null, oneRingHub = null;
 let spawnedBoards = [], webhookButtons = [], animatedProps = [], activePortals = [], measureStartPt = null, liveSketchPts = null, liveSketchLine = null, sketchCtrl = null, portalCooldownUntil = 0;
 let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0, selectedItem = null, selectBox = null, phoneMode = false, phoneShrunk = false, atlasCat = 'all';
 
@@ -301,6 +303,8 @@ function rebuildEditsForSpace() {
   scarletTerrain?.mountForSpace(k, editsGroup, { env, webhookButtons, tex, onSound: playTone });
   scarletStudio?.mountLightingForSpace(k, editsGroup);
   scarletTerminal?.mountForSpace(k, editsGroup, webhookButtons);
+  oneRingHub?.registerInteractables(webhookButtons);
+  heavyWorld?.mountForSpace(G.getSpace(G.getState().currentSpaceId), editsGroup, env);
   queueMicrotask(() => scarletMaterials?.applySavedOverrides(k, editsGroup, worldModelGroup));
   G.getSketches(k).forEach(st => { if (!st.pts || st.pts.length < 2) return; const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(st.pts.map(p => new THREE.Vector3(p[0], p[1], p[2]))), Math.max(8, st.pts.length * 2), 0.010, 6, false), new THREE.MeshBasicMaterial({ color: st.color || '#fbbf24' })); mesh.userData.editItem = { kind: 'sketch', id: st.id, label: '3D Sketch', root: mesh }; editsGroup.add(mesh); });
   G.getProps(k).forEach((pr, idx) => {
@@ -365,6 +369,7 @@ async function handleAction(action, payload) {
     else if (action === 'open_funnel_2d') { if (!renderer.xr.isPresenting) funnelHub?.openModal('intake'); else { pendingOpenFunnel = true; renderer.xr.getSession()?.end().catch(() => {}); } }
     else if (action === 'open_scarlet_2d') { if (!renderer.xr.isPresenting) scarletCore?.openModal('chat'); else { pendingOpenScarlet = true; renderer.xr.getSession()?.end().catch(() => {}); } }
     else if (action === 'toggle_god_terminal') { scarletTerminal?.toggleHud(); }
+    else if (action === 'toggle_one_ring') { oneRingHub?.toggleHub(); }
     else if (action === 'add_preset_world' && payload) { const sp = G.addPresetWorld(payload); autoPushCloud(); playVworp(); setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); loadSpace(sp.id, false); }
     else if (action === 'spawn_prefab' && payload) { const meta = getPrefabMeta(payload); const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); const flY = tabletSys.ui.passthrough ? 0 : (renderer.xr.isPresenting ? (playerRig.position.y - G.getState().settings.seatedBoost) : (controls2d.target.y - 1.4)); G.addProp(activeSpaceKey(), { type: 'prefab', prefabId: payload, pos: [+(pos.x + dir.x * 2.3).toFixed(2), +flY.toFixed(2), +(pos.z + dir.z * 2.3).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) }); playTone(760, 0.09); rebuildEditsForSpace(); autoPushCloud(); setStatus('Dropped ' + meta.name); }
     else if (action === 'spawn_custom_prop' && payload) { const cp = G.getCustomProps().find(x => x.id === payload); if (!cp) return setStatus('Prop not found'); const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); const flY = tabletSys.ui.passthrough ? 0 : (renderer.xr.isPresenting ? (playerRig.position.y - G.getState().settings.seatedBoost) : (controls2d.target.y - 1.4)); G.addProp(activeSpaceKey(), { type: 'glb_prop', name: cp.name, dbKey: cp.dbKey, driveFileId: cp.driveFileId, url: cp.url, scale: cp.scale || 1.2, pos: [+(pos.x + dir.x * 2.3).toFixed(2), +flY.toFixed(2), +(pos.z + dir.z * 2.3).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) }); playTone(820, 0.09); rebuildEditsForSpace(); autoPushCloud(); setStatus('Dropped ' + cp.name); }
@@ -681,7 +686,8 @@ document.getElementById('bpExplodeToggleBtn')?.addEventListener('click', () => {
 document.getElementById('bpExportGlbBtn')?.addEventListener('click', () => bpAssembler.exportActiveGlb());
 document.getElementById('bpPasteSpawn1to1Btn')?.addEventListener('click', () => handlePasteBlueprint('1to1'));
 document.getElementById('bpPasteSpawnMiniBtn')?.addEventListener('click', () => handlePasteBlueprint('mini'));
-funnelHub = createFunnelHub({ graph: G, cloudVault, saveAssetBuffer, onAction: handleAction, onAutoPush: autoPushCloud, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus });
+heavyWorld = createHeavyWorldLoader({ graph: G, cloudVault, renderer, onAutoPush: autoPushCloud, onRebuild: rebuildEditsForSpace, onStatus: setStatus, onSound: playTone });
+funnelHub = createFunnelHub({ graph: G, cloudVault, saveAssetBuffer, heavyWorld, onAction: handleAction, onAutoPush: autoPushCloud, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus });
 scarletMaterials = createScarletMaterials({ graph: G, onAutoPush: autoPushCloud, onStatus: setStatus });
 scarletTerrain = createScarletTerrain({ graph: G, onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onTeleport: teleportPlayerTo, onStatus: setStatus });
 scarletStudio = createScarletStudio({ graph: G, cloudVault, saveAssetBuffer, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onStatus: setStatus, onSound: playTone });
@@ -689,6 +695,7 @@ scarletArchitect = createScarletArchitect({ onStatus: setStatus, onSound: playTo
 scarletCore = createScarletCore({ graph: G, materials: scarletMaterials, terrain: scarletTerrain, studio: scarletStudio, architect: scarletArchitect, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getCanvas: () => renderer.domElement, onAction: handleAction, onTeleport: teleportPlayerTo, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus, onSound: playTone });
 if (editsGroup.parent) editsGroup.parent.add(scarletCore.orb);
 scarletTerminal = createScarletTerminal({ graph: G, scene: editsGroup.parent, camera, renderer, playerRig, zeroG, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getEnv: () => env, fireWebhook, scarletCore, scarletTerrain, scarletStudio, onAction: handleAction, onTeleport: teleportPlayerTo, onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onSound: playTone, onStatus: setStatus });
+oneRingHub = createOneRingHub({ graph: G, scene: editsGroup.parent, camera, renderer, playerRig, zeroG, cloudVault, readAssetBuffer, saveAssetBuffer, heavyWorld, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction: handleAction, onEnterPhone2D: () => setPhoneMode(true), onSound: playTone, onStatus: setStatus });
 loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);
 
@@ -698,7 +705,7 @@ renderer.setAnimationLoop((now, frame) => {
     if (now - lastFps > 1500) { tabletSys.ui.fps = Math.round((frames * 1000) / (now - lastFps)); frames = 0; lastFps = now; tabletSys.ui.scanSummary = roomScanner.getSummary(); if ((renderer.xr.isPresenting || phoneMode) && (tabletSys.ui.visible || tabletSys.wallGroup.visible)) tabletSys.redrawAll(); }
     if (frame) roomScanner.update(frame, renderer.xr.getReferenceSpace());
     camera.getWorldPosition(headW);
-    holoLab.update(now, dt); bpAssembler?.update(now, dt); scarletCore?.update(now, dt); scarletTerminal?.update(now, dt); animatedProps.forEach(fn => fn(now, dt)); activePortals.forEach(pm => { pm.vortex.rotation.z -= dt * 2.2; });
+    holoLab.update(now, dt); bpAssembler?.update(now, dt); scarletCore?.update(now, dt); scarletTerminal?.update(now, dt); oneRingHub?.update(now, dt); animatedProps.forEach(fn => fn(now, dt)); activePortals.forEach(pm => { pm.vortex.rotation.z -= dt * 2.2; });
     if (selectBox && selectedItem?.root) selectBox.update();
     let warpPower = 0; if (warpTimer > 0) { warpTimer -= dt; warpPower = Math.sin(Math.max(0, warpTimer / 3.1) * Math.PI); if (warpTimer <= 0 && pendingWarpDest) { const d = pendingWarpDest; pendingWarpDest = null; loadSpace(d, false); } }
     if (!tabletSys.ui.passthrough) env?.update(now, dt, warpPower, headW);

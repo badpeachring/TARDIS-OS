@@ -67,7 +67,7 @@ async function maybeOptimizeGlb(buf, maxDim = 1024) {
   }
 }
 
-export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, onAction, onAutoPush, onEnterPhone2D, onStatus }) {
+export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, heavyWorld = null, onAction, onAutoPush, onEnterPhone2D, onStatus }) {
   const modal = document.getElementById('funnelModal');
   const stEl = document.getElementById('fnStatusLine');
   let activeTab = 'intake';
@@ -92,6 +92,19 @@ export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, onAction, 
     const el = document.getElementById('fnPresetWorldsList'); if (!el) return;
     el.innerHTML = '';
     const curSpaces = graph.getSpaces();
+    const imported = curSpaces.filter(s => s.type === 'glb_world' || s.isHeavy);
+    if (imported.length) {
+      const hdr = document.createElement('div'); hdr.className = 'text-[10px] font-black uppercase tracking-wider text-fuchsia-300 pt-1'; hdr.textContent = 'My Funneled & Heavy Sketchfab Worlds (' + imported.length + ')';
+      el.appendChild(hdr);
+      imported.forEach(sp => {
+        const card = document.createElement('div');
+        card.className = 'p-2.5 rounded-xl bg-fuchsia-950/35 border border-fuchsia-400/50 flex items-center justify-between gap-2';
+        card.innerHTML = `<div class='min-w-0 flex-1'><div class='font-black text-white text-xs truncate'>🌍 ${sp.name}</div><div class='text-[10px] font-mono text-fuchsia-200'>${sp.isHeavy ? ('HEAVY STREAM • ' + (sp.sizeMb || '?') + ' MB') : 'Imported .GLB World'}${sp.driveFileId ? ' • ☁️ 5TB Drive' : ''}</div></div>`;
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'px-2.5 py-1.5 rounded-lg bg-fuchsia-400 text-slate-950 font-black text-[11px] shrink-0'; btn.textContent = 'Warp Now';
+        btn.onclick = () => { closeModal(); onEnterPhone2D?.(); onAction('warp_direct', sp.id); };
+        card.appendChild(btn); el.appendChild(card);
+      });
+    }
     EXTRA_WORLD_PRESETS.forEach(w => {
       const exists = curSpaces.some(s => s.id === w.id);
       const card = document.createElement('div');
@@ -171,6 +184,40 @@ export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, onAction, 
     if (t === 'sources') renderSourcesPane();
   }
 
+  function mountHeavyDrivePicker() {
+    const pane = document.getElementById('fnPane_intake');
+    if (!pane || document.getElementById('fnHeavyDriveBox')) return;
+    const box = document.createElement('div');
+    box.id = 'fnHeavyDriveBox';
+    box.className = 'p-2.5 rounded-xl bg-fuchsia-950/30 border border-fuchsia-400/45 space-y-2 mt-2';
+    box.innerHTML = `<div class='font-black text-fuchsia-300 uppercase text-[11px]'>🌍 100MB–500MB+ Sketchfab Worlds (5TB Drive Stream)</div><div class='text-[10px] text-slate-300'>Pick Playable World above for any 100MB+ .GLB (uploads in 8MB chunks, zero RAM crash) — OR upload straight to Google Drive <b>TARDIS-OS-Vault</b> and link it below:</div><button id='fnScanDriveWorldsBtn' type='button' class='w-full py-2 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/60 text-fuchsia-100 font-black text-[11px]'>☁️ Link 100MB+ .GLB From 5TB Drive</button><div id='fnDriveWorldsList' class='space-y-1.5 max-h-40 overflow-y-auto'></div>`;
+    pane.appendChild(box);
+    document.getElementById('fnScanDriveWorldsBtn')?.addEventListener('click', async () => {
+      const listEl = document.getElementById('fnDriveWorldsList');
+      if (!heavyWorld) return setFnStatus('Heavy World loader unavailable.');
+      setFnStatus('Scanning TARDIS-OS-Vault on 5TB Google Drive...');
+      try {
+        const files = await heavyWorld.listDriveVaultGlbs();
+        if (!files.length) { listEl.innerHTML = `<div class='text-[10px] text-slate-400 p-1'>No .glb files found in TARDIS-OS-Vault yet.</div>`; return; }
+        listEl.innerHTML = '';
+        files.forEach(f => {
+          const row = document.createElement('div');
+          row.className = 'p-2 rounded-lg bg-black/65 border border-slate-700 flex items-center justify-between gap-2';
+          row.innerHTML = `<div class='min-w-0 flex-1'><div class='font-bold text-white text-[11px] truncate'>${f.name}</div><div class='text-[9px] font-mono text-fuchsia-300'>${f.sizeMb} MB • 5TB Drive</div></div>`;
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'px-2.5 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[10px] shrink-0'; b.textContent = '+ Add World';
+          b.onclick = async () => {
+            const sp = await heavyWorld.linkDriveWorld(f);
+            setFnStatus(`✅ Linked ${sp.name} (${f.sizeMb} MB)! Tap 🌍 Worlds to warp.`);
+            renderWorldsPane();
+          };
+          row.appendChild(b); listEl.appendChild(row);
+        });
+        setFnStatus(`Found ${files.length} .GLB file(s) in 5TB Drive Vault.`);
+      } catch (e) { setFnStatus('❌ ' + e.message); }
+    });
+  }
+  mountHeavyDrivePicker();
+
   async function handleBulkFiles(files) {
     const arr = [...(files || [])]; if (!arr.length) return;
     const mode = document.getElementById('fnDestType')?.value || 'prop';
@@ -178,9 +225,20 @@ export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, onAction, 
     let done = 0;
     for (let i = 0; i < arr.length; i++) {
       const f = arr[i];
-      setFnStatus(`[${i + 1}/${arr.length}] Reading ${f.name}...`);
+      const mb = +(f.size / 1048576).toFixed(1);
+      // Any Playable World >= 15 MB (including 100MB-500MB+ Sketchfab worlds) uses Heavy Streaming
+      if (mode === 'world' && heavyWorld && f.size >= 15 * 1024 * 1024) {
+        try {
+          setFnStatus(`[${i + 1}/${arr.length}] Heavy World Mode (${mb} MB): ${f.name}...`);
+          await heavyWorld.funnelHeavyWorldFile(f, m => setFnStatus(`[${i + 1}/${arr.length}] ${m}`));
+          done++; continue;
+        } catch (e) {
+          setFnStatus(`❌ ${f.name}: ${e.message}`); continue;
+        }
+      }
+      setFnStatus(`[${i + 1}/${arr.length}] Reading ${f.name} (${mb} MB)...`);
       let buf = await f.arrayBuffer();
-      if (doOpt) {
+      if (doOpt && f.size < 35 * 1024 * 1024) {
         setFnStatus(`[${i + 1}/${arr.length}] Optimizing ${f.name} for Quest 3 (<=1024px)...`);
         buf = await maybeOptimizeGlb(buf, 1024);
       }
@@ -199,8 +257,8 @@ export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, onAction, 
       done++;
     }
     await onAutoPush?.();
-    setFnStatus(`✅ Funneled ${done} ${mode === 'world' ? 'World(s)' : 'Build Object(s)'} -> Ready in VR${cloudVault?.isSignedIn?.() ? ' & Synced to Cloud!' : ' (Sign in to Cloud to sync to Quest 3)'}`);
-    renderBuildsPane();
+    setFnStatus(`✅ Funneled ${done} ${mode === 'world' ? 'World(s)' : 'Build Object(s)'} -> Ready in TARDIS & One Ring Travel!`);
+    renderBuildsPane(); renderWorldsPane();
   }
 
   document.getElementById('fnBulkIn')?.addEventListener('change', e => { handleBulkFiles(e.target.files); e.target.value = ''; });
