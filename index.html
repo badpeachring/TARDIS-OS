@@ -22,7 +22,7 @@
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
     <div class='w-full max-w-xs rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-3.5 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v8.6 • SCARLET READY</div>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v8.7 • CLOUD KEY SYNC</div>
         <h1 class='text-2xl font-black text-white mt-1'>Asteroid Citadel</h1>
         <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Asteroid Citadel • 0.0G</div>
       </div>
@@ -326,6 +326,10 @@
       <div class='space-y-1'><div class='flex justify-between'><span class='font-bold text-cyan-300'>2. Groq Cloud (Fast Llama 3.3 Backup)</span><a href='https://console.groq.com/keys' target='_blank' class='text-cyan-300 underline'>Get Free Key ↗</a></div><input id='scKeyGroq' type='password' placeholder='gsk_...' class='w-full bg-black/80 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-mono text-[11px]'></div>
       <div class='space-y-1'><div class='flex justify-between'><span class='font-bold text-fuchsia-300'>3. OpenRouter (openrouter/free Backup)</span><a href='https://openrouter.ai/keys' target='_blank' class='text-cyan-300 underline'>Get Free Key ↗</a></div><input id='scKeyOr' type='password' placeholder='sk-or-v1-...' class='w-full bg-black/80 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-mono text-[11px]'></div>
       <button id='scSaveKeysBtn' type='button' class='w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-xs'>💾 Save Free Keys on Device</button>
+      <div class='grid grid-cols-2 gap-1.5'>
+        <button id='scPushKeysBtn' type='button' class='py-2 rounded-xl bg-amber-500/25 border border-amber-400/60 text-amber-200 font-black text-[11px]'>☁️ Push Keys to VR</button>
+        <button id='scPullKeysBtn' type='button' class='py-2 rounded-xl bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 font-black text-[11px]'>⬇️ Pull Keys on VR</button>
+      </div>
     </div>
   </div>
 
@@ -591,8 +595,8 @@
       </div>
     </div>
   </div>
-  <script src='./world-graph.js?v=86'></script>
-  <script type='module' src='./tardis-app.js?v=86'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=86').catch(()=>{});</script>
+  <script src='./world-graph.js?v=87'></script>
+  <script type='module' src='./tardis-app.js?v=87'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=87').catch(()=>{});</script>
 </body>
 </html>

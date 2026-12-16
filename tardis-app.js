@@ -16,7 +16,7 @@ import { buildPrefabMesh, getPrefabMeta } from './prefab-catalog.js?v=75';
 import { createFunnelHub } from './funnel-hub.js?v=82';
 import { createScarletMaterials } from './scarlet-materials.js?v=76';
 import { createScarletTerrain } from './scarlet-terrain.js?v=76';
-import { createScarletCore } from './scarlet-core.js?v=86';
+import { createScarletCore } from './scarlet-core.js?v=87';
 import { createScarletStudio } from './scarlet-studio.js?v=86';
 import { createScarletArchitect } from './scarlet-architect.js?v=78';
 import { createScarletTerminal } from './scarlet-terminal.js?v=86';
@@ -693,7 +693,7 @@ scarletMaterials = createScarletMaterials({ graph: G, onAutoPush: autoPushCloud,
 scarletTerrain = createScarletTerrain({ graph: G, onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onTeleport: teleportPlayerTo, onStatus: setStatus });
 scarletStudio = createScarletStudio({ graph: G, cloudVault, saveAssetBuffer, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onStatus: setStatus, onSound: playTone });
 scarletArchitect = createScarletArchitect({ onStatus: setStatus, onSound: playTone });
-scarletCore = createScarletCore({ graph: G, materials: scarletMaterials, terrain: scarletTerrain, studio: scarletStudio, architect: scarletArchitect, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getCanvas: () => renderer.domElement, onAction: handleAction, onTeleport: teleportPlayerTo, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus, onSound: playTone });
+scarletCore = createScarletCore({ graph: G, materials: scarletMaterials, terrain: scarletTerrain, studio: scarletStudio, architect: scarletArchitect, cloudVault, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getCanvas: () => renderer.domElement, onAction: handleAction, onTeleport: teleportPlayerTo, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus, onSound: playTone });
 if (editsGroup.parent) editsGroup.parent.add(scarletCore.orb);
 try {
   const _zg = (typeof zeroG !== 'undefined' ? zeroG : (typeof zeroGSys !== 'undefined' ? zeroGSys : null));

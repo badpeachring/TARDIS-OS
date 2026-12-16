@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { getApps } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { PREFAB_LIST } from './prefab-catalog.js?v=75';
 import { EXTRA_WORLD_PRESETS } from './extra-worlds.js?v=75';
 import { TERRAIN_SURFACES, BUNKER_STYLE_LIST } from './scarlet-terrain.js?v=76';
@@ -13,7 +16,7 @@ const PERSONAS = {
   lore: 'You are Scarlet in Worldbuilder Mode. Help invent atmospheric sci-fi and fantasy locations, secret rooms, and storylines for this VR universe.'
 };
 
-export function createScarletCore({ graph, materials, terrain, studio = null, architect = null, getSpaceKey, getHeadPose, getGroups, getCanvas, onAction, onTeleport, onEnterPhone2D, onStatus, onSound }) {
+export function createScarletCore({ graph, materials, terrain, studio = null, architect = null, cloudVault = null, getSpaceKey, getHeadPose, getGroups, getCanvas, onAction, onTeleport, onEnterPhone2D, onStatus, onSound }) {
   const $ = id => document.getElementById(id);
   let mode = 'chat';
   let tab = 'chat';
@@ -457,11 +460,85 @@ export function createScarletCore({ graph, materials, terrain, studio = null, ar
   $('scTerrPaintBtn')?.addEventListener('click', () => { terrain.sculptTerrain(getSpaceKey(), { op: 'paint', surface: $('scTerrSurf')?.value || 'dirt' }); });
   $('scTerrClearBtn')?.addEventListener('click', () => { terrain.clearTerrain(getSpaceKey()); });
 
-  $('scSaveKeysBtn')?.addEventListener('click', () => {
-    saveKeys({ gemini: ($('scKeyGemini')?.value || '').trim(), groq: ($('scKeyGroq')?.value || '').trim(), openrouter: ($('scKeyOr')?.value || '').trim() });
+  function cleanKeyVal(v) {
+    return String(v || '').trim().replace(/^-+(?=AQ\.|AIza|gsk_|sk-or-)/, '');
+  }
+  function readKeysFromInputs() {
+    const prev = getKeys();
+    return {
+      gemini: cleanKeyVal($('scKeyGemini')?.value ?? prev.gemini),
+      groq: cleanKeyVal($('scKeyGroq')?.value ?? prev.groq),
+      openrouter: cleanKeyVal($('scKeyOr')?.value ?? prev.openrouter)
+    };
+  }
+  async function pushKeysToCloud(promptSignIn = false) {
+    const app = getApps()[0];
+    if (!app) { setStatus('Cloud Vault not ready yet.'); return false; }
+    const auth = getAuth(app);
+    if (!auth.currentUser && promptSignIn && cloudVault?.signInGoogle) await cloudVault.signInGoogle();
+    const u = auth.currentUser;
+    if (!u) { if (promptSignIn) setStatus('Sign into Google first to sync keys to VR.'); return false; }
+    const k = readKeysFromInputs();
+    saveKeys(k);
+    const db = getFirestore(app);
+    await setDoc(doc(db, 'users', u.uid, 'tardis', 'scarlet_keys'), { updatedAt: Date.now(), keysJson: JSON.stringify(k) });
+    setStatus('☁️ Keys synced to private Cloud Vault — ready on Quest 3!');
+    onSound?.(820, 0.09);
+    return true;
+  }
+  async function pullKeysFromCloud(promptSignIn = false, silent = false) {
+    const app = getApps()[0];
+    if (!app) return false;
+    const auth = getAuth(app);
+    if (!auth.currentUser && promptSignIn && cloudVault?.signInGoogle) await cloudVault.signInGoogle();
+    const u = auth.currentUser;
+    if (!u) { if (promptSignIn) setStatus('Sign into Google first to pull keys on VR.'); return false; }
+    const db = getFirestore(app);
+    const snap = await getDoc(doc(db, 'users', u.uid, 'tardis', 'scarlet_keys'));
+    if (!snap.exists() || !snap.data()?.keysJson) {
+      if (!silent) setStatus('No keys in Cloud Vault yet — tap Push Keys on your phone first.');
+      return false;
+    }
+    const remote = JSON.parse(snap.data().keysJson);
+    const local = getKeys();
+    const merged = {
+      gemini: cleanKeyVal(remote.gemini || local.gemini),
+      groq: cleanKeyVal(remote.groq || local.groq),
+      openrouter: cleanKeyVal(remote.openrouter || local.openrouter)
+    };
+    saveKeys(merged);
+    renderKeysPane();
+    setStatus('☁️ Pulled Scarlet API keys from Cloud Vault!');
+    if (!silent) onSound?.(820, 0.09);
+    return true;
+  }
+  $('scSaveKeysBtn')?.addEventListener('click', async () => {
+    const k = readKeysFromInputs();
+    saveKeys(k);
     setStatus('✅ Saved free API keys locally on this device!');
     onSound?.(740, 0.08);
+    try { await pushKeysToCloud(false); } catch {}
   });
+  $('scPushKeysBtn')?.addEventListener('click', async () => {
+    try { setStatus('☁️ Pushing keys to private Cloud Vault...'); await pushKeysToCloud(true); }
+    catch (e) { setStatus('Cloud Push err: ' + (e?.message || e)); }
+  });
+  $('scPullKeysBtn')?.addEventListener('click', async () => {
+    try { setStatus('⬇️ Pulling keys from Cloud Vault...'); await pullKeysFromCloud(true, false); }
+    catch (e) { setStatus('Cloud Pull err: ' + (e?.message || e)); }
+  });
+  try {
+    const fbApp = getApps()[0];
+    if (fbApp) {
+      onAuthStateChanged(getAuth(fbApp), async (u) => {
+        if (!u) return;
+        const cur = getKeys();
+        if (!cur.gemini || !cur.groq || !cur.openrouter) {
+          try { await pullKeysFromCloud(false, true); } catch {}
+        }
+      });
+    }
+  } catch {}
 
   function update(now, dt) {
     if (!orbActive) return;
