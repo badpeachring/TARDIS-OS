@@ -20,7 +20,7 @@
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
     <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-3 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.8 • Scarlet Full Suite</div>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v8.0 • SCARLET GOD-TERMINAL</div>
         <h1 class='text-2xl font-black text-white mt-1'>Asteroid Citadel</h1>
         <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Asteroid Citadel • 0.0G</div>
       </div>
@@ -30,7 +30,8 @@
         <button id='phoneTestBtn' type='button' class='w-full py-2.5 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-black text-sm'>Test on Phone (2D Mode)</button>
       </div>
       <div class='grid grid-cols-2 gap-2 pt-2 border-t border-slate-800'>
-        <button id='scOpenLaunchBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-rose-600/85 to-amber-500/85 border border-rose-300/70 text-white text-xs font-black shadow-lg'>✨ Scarlet AI • Chat, Bunkers &amp; Textures</button>
+        <button id='gtOpenLaunchBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-black border-2 border-rose-500 text-rose-300 font-mono text-xs font-black tracking-wider shadow-[0_0_20px_rgba(244,63,94,0.35)]'>&gt;_ SCARLET // GOD-TERMINAL</button>
+        <button id='scOpenLaunchBtn' type='button' class='col-span-2 py-2 rounded-xl bg-gradient-to-r from-rose-600/75 to-amber-500/75 border border-rose-300/60 text-white text-xs font-black'>✨ Scarlet Studio (Chat, Bunkers, Textures, Architect)</button>
         <button id='fnOpenBtnLaunch' type='button' class='col-span-2 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500/35 to-emerald-500/35 border border-emerald-400/65 text-white text-xs font-black'>📱 Phone Funnel: Worlds &amp; Build Menu</button>
         <button id='bpOpenBtnLaunch' type='button' class='py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 text-xs font-black'>📐 Blueprints</button>
         <button id='dbOpenBtnLaunch' type='button' class='py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 text-xs font-black'>Databank ($)</button>
@@ -41,7 +42,10 @@
   </div>
 
   <div id='phoneBar' class='hidden fixed inset-x-0 bottom-0 z-20 p-2 bg-black/85 border-t border-amber-400/35 backdrop-blur-md'>
-    <button id='scFloatBtn' type='button' class='absolute -top-12 right-3 px-3.5 py-2 rounded-full bg-gradient-to-r from-rose-600 to-amber-500 border border-rose-200/70 text-white font-black text-xs shadow-xl'>✨ Scarlet</button>
+    <div class='absolute -top-12 right-2.5 flex gap-1.5'>
+      <button id='gtFloatBtn' type='button' class='px-3 py-2 rounded-lg bg-black/90 border border-rose-500 text-rose-300 font-mono font-black text-[11px] tracking-wider shadow-[0_0_16px_rgba(244,63,94,0.45)]'>&gt;_ GOD</button>
+      <button id='scFloatBtn' type='button' class='px-3 py-2 rounded-lg bg-rose-950/90 border border-amber-400/60 text-amber-200 font-black text-[11px] shadow-xl'>✨ Studio</button>
+    </div>
     <div class='max-w-lg mx-auto space-y-1.5'>
       <div class='flex items-center justify-between text-[11px] px-1'>
         <span id='phoneStatus' class='font-mono text-cyan-300 truncate'>2D Phone Mode • Drag to look</span>
@@ -56,6 +60,42 @@
         <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-[10px]'>Home</button>
         <button id='phoneAtlasBtn' type='button' class='hidden'></button>
       </div>
+    </div>
+  </div>
+
+  <!-- SCARLET // GOD-TERMINAL TRANSLUCENT HACKING HUD -->
+  <div id='godTermHud' class='hidden fixed inset-x-2 top-2 z-50 max-w-2xl mx-auto rounded-xl bg-[#07020a]/82 border border-rose-500/80 shadow-[0_0_32px_rgba(244,63,94,0.38)] backdrop-blur-md overflow-hidden flex flex-col max-h-[68vh]' style='background-image:repeating-linear-gradient(0deg,rgba(244,63,94,0.04) 0px,rgba(244,63,94,0.04) 1px,transparent 1px,transparent 3px)'>
+    <div class='px-3 py-1.5 bg-rose-950/60 border-b border-rose-500/50 flex items-center justify-between gap-2'>
+      <div class='flex items-center gap-2 min-w-0'>
+        <span class='w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0'></span>
+        <span class='font-mono text-[11px] font-black tracking-widest text-rose-300 truncate'>SCARLET // GOD-TERMINAL v8.0</span>
+      </div>
+      <div class='flex items-center gap-1 shrink-0'>
+        <button id='gtWakeBtn' type='button' class='px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 font-mono font-bold text-[10px]'>⚪ WAKE: OFF</button>
+        <button id='gtHoloBtn' type='button' class='px-2 py-1 rounded bg-cyan-950/80 border border-cyan-400/50 text-cyan-300 font-mono font-bold text-[10px]'>3D HOLO</button>
+        <button id='gtCloseBtn' type='button' class='px-2 py-1 rounded bg-rose-600/90 text-white font-mono font-black text-[10px]'>[X]</button>
+      </div>
+    </div>
+    <div class='px-3 py-1.5 bg-black/75 border-b border-rose-900/50 flex items-center gap-2'>
+      <canvas id='gtWaveCanvas' width='96' height='26' class='shrink-0 rounded bg-black/60 border border-rose-500/30'></canvas>
+      <div id='gtLiveCap' class='font-mono text-xs text-cyan-300 truncate flex-1'>&gt; IDLE // TAP VOICE OR ARM WAKE</div>
+    </div>
+    <div class='px-2.5 py-1.5 bg-black/55 border-b border-slate-800/80 flex gap-1 overflow-x-auto'>
+      <button id='gtXrayBtn' type='button' class='px-2 py-1 rounded bg-cyan-950/80 border border-cyan-400/50 text-cyan-200 font-mono font-bold text-[10px] shrink-0'>X-RAY</button>
+      <button id='gtScanBtn' type='button' class='px-2 py-1 rounded bg-slate-900 border border-slate-600 text-slate-200 font-mono font-bold text-[10px] shrink-0'>SCAN</button>
+      <button id='gtFleetBtn' type='button' class='px-2 py-1 rounded bg-emerald-950/80 border border-emerald-400/50 text-emerald-200 font-mono font-bold text-[10px] shrink-0'>FLEET</button>
+      <button type='button' data-gt-cmd='build dyson sphere' class='px-2 py-1 rounded bg-rose-950/80 border border-rose-400/50 text-rose-200 font-mono font-bold text-[10px] shrink-0'>+DYSON</button>
+      <button type='button' data-gt-cmd='build neon rain' class='px-2 py-1 rounded bg-indigo-950/80 border border-indigo-400/50 text-indigo-200 font-mono font-bold text-[10px] shrink-0'>+RAIN</button>
+      <button type='button' data-gt-cmd='build forcefield dome' class='px-2 py-1 rounded bg-sky-950/80 border border-sky-400/50 text-sky-200 font-mono font-bold text-[10px] shrink-0'>+SHIELD</button>
+      <button type='button' data-gt-cmd='build black hole' class='px-2 py-1 rounded bg-amber-950/80 border border-amber-400/50 text-amber-200 font-mono font-bold text-[10px] shrink-0'>+RIFT</button>
+      <button id='gtPurgeBtn' type='button' class='px-2 py-1 rounded bg-red-950 border border-red-500/70 text-red-300 font-mono font-black text-[10px] shrink-0'>PURGE 3D</button>
+    </div>
+    <div id='gtLogStream' class='flex-1 overflow-y-auto px-3 py-2 space-y-1 min-h-[120px] max-h-[210px] bg-black/45'></div>
+    <div id='gtScriptsBar' class='px-2.5 py-1 bg-black/75 border-t border-slate-800/80 flex gap-1.5 overflow-x-auto items-center'></div>
+    <div class='p-2 bg-black/85 border-t border-rose-500/40 flex gap-1.5'>
+      <button id='gtMicBtn' type='button' class='px-3 py-1.5 rounded-lg bg-rose-600 text-white font-mono font-black text-[11px] shrink-0'>🎙️ VOICE</button>
+      <input id='gtCmdIn' type='text' placeholder='Directive, help, xray, fleet, /js ..., or describe any 3D build...' class='flex-1 bg-black/90 border border-rose-500/50 rounded-lg px-2.5 py-1.5 font-mono text-xs text-rose-100 outline-none'>
+      <button id='gtSendBtn' type='button' class='px-3 py-1.5 rounded-lg bg-rose-500 text-white font-mono font-black text-xs shrink-0'>EXEC</button>
     </div>
   </div>
 
@@ -530,8 +570,8 @@
       </div>
     </div>
   </div>
-  <script src='./world-graph.js?v=78'></script>
-  <script type='module' src='./tardis-app.js?v=78'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=78').catch(()=>{});</script>
+  <script src='./world-graph.js?v=80'></script>
+  <script type='module' src='./tardis-app.js?v=80'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=80').catch(()=>{});</script>
 </body>
 </html>

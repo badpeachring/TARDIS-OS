@@ -73,6 +73,7 @@
     if (!extras.materialOverrides || typeof extras.materialOverrides !== 'object') extras.materialOverrides = {};
     if (!Array.isArray(extras.prefabGroups)) extras.prefabGroups = [];
     if (!extras.lighting || typeof extras.lighting !== 'object') extras.lighting = {};
+    if (!extras.godScripts || typeof extras.godScripts !== 'object') extras.godScripts = {};
     if (!Array.isArray(extras.scans)) extras.scans = [];
     if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
     if (!Array.isArray(extras.webhooks) || !extras.webhooks.length) extras.webhooks = DEFAULT_WEBHOOKS.slice();
@@ -232,6 +233,10 @@
     setLighting: (sk, cfg) => { if (!extras.lighting) extras.lighting = {}; if (cfg) extras.lighting[sk] = cfg; else delete extras.lighting[sk]; saveExtras(); },
     addLightOrb: (sk, orb) => { if (!extras.lighting) extras.lighting = {}; const cur = extras.lighting[sk] || { mood: 'default', orbs: [] }; if (!Array.isArray(cur.orbs)) cur.orbs = []; cur.orbs.push({ id: 'orb_' + Date.now().toString(36), ...orb }); extras.lighting[sk] = cur; saveExtras(); },
     clearLighting: (sk) => { if (extras.lighting) { delete extras.lighting[sk]; saveExtras(); } },
+    getGodScripts: (sk) => (extras.godScripts && Array.isArray(extras.godScripts[sk])) ? extras.godScripts[sk] : [],
+    addGodScript: (sk, rec) => { if (!extras.godScripts) extras.godScripts = {}; if (!Array.isArray(extras.godScripts[sk])) extras.godScripts[sk] = []; extras.godScripts[sk].push(rec); saveExtras(); },
+    removeGodScript: (sk, id) => { if (extras.godScripts && Array.isArray(extras.godScripts[sk])) { extras.godScripts[sk] = extras.godScripts[sk].filter(s => s.id !== id); saveExtras(); } },
+    clearGodScripts: (sk) => { if (extras.godScripts) { delete extras.godScripts[sk]; saveExtras(); } },
     getUndoCount: () => undoStack.length,
     getWebhooks: () => extras.webhooks,
     getActiveWebhook: () => extras.webhooks.find(w => w.id === extras.activeWebhookId) || extras.webhooks[0],
