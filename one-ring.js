@@ -162,8 +162,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       toggleHub();
     }
   };
-  scene.add(ringGroup);
-  scene.add(ringHitMesh);
+  if (scene) { scene.add(ringGroup); scene.add(ringHitMesh); }
 
   function normalizeAndMountGlb(gltf, label) {
     if (customRingRoot) { ringGroup.remove(customRingRoot); customRingRoot = null; }
@@ -305,7 +304,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   const hubGroup = new THREE.Group();
   hubGroup.visible = false;
   hubGroup.position.set(0, -500, 0);
-  scene.add(hubGroup);
+  if (scene) scene.add(hubGroup);
 
   const hubBg = new THREE.Mesh(
     new THREE.PlaneGeometry(1.18, 0.78),
@@ -399,6 +398,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
         c: sp.isHeavy ? '#f472b6' : (sp.color || '#38bdf8'),
         fn: () => {
           closeHub();
+          if (!renderer.xr.isPresenting) onEnterPhone2D?.();
           if (sp._preset) onAction('add_preset_world', sp);
           else onAction('warp_direct', sp.id);
         }
@@ -689,6 +689,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   }
 
   $('oneRingPhoneBtn')?.addEventListener('click', () => toggleHub());
+  $('oneRingLaunchBtn')?.addEventListener('click', () => toggleHub());
   $('oneRingMicBtn')?.addEventListener('click', () => scarletTerminal?.toggleVoiceCapture());
   $('orHubBack')?.addEventListener('click', () => { hubPage = 'root'; onSound?.(520, 0.05); renderHub(); });
   $('orHubClose')?.addEventListener('click', closeHub);

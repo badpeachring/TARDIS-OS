@@ -19,9 +19,9 @@ import { createScarletTerrain } from './scarlet-terrain.js?v=76';
 import { createScarletCore } from './scarlet-core.js?v=78';
 import { createScarletStudio } from './scarlet-studio.js?v=78';
 import { createScarletArchitect } from './scarlet-architect.js?v=78';
-import { createScarletTerminal } from './scarlet-terminal.js?v=80';
+import { createScarletTerminal } from './scarlet-terminal.js?v=83';
 import { createHeavyWorldLoader } from './heavy-world.js?v=82';
-import { createOneRingHub } from './one-ring.js?v=82';
+import { createOneRingHub } from './one-ring.js?v=83';
 import { createZeroGSystem } from './zero-g.js?v=71';
 import { recordSecretFound } from './sector-core.js?v=71';
 import { createEdenBuilder } from './eden-builder.js?v=72';
@@ -694,8 +694,13 @@ scarletStudio = createScarletStudio({ graph: G, cloudVault, saveAssetBuffer, get
 scarletArchitect = createScarletArchitect({ onStatus: setStatus, onSound: playTone });
 scarletCore = createScarletCore({ graph: G, materials: scarletMaterials, terrain: scarletTerrain, studio: scarletStudio, architect: scarletArchitect, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getCanvas: () => renderer.domElement, onAction: handleAction, onTeleport: teleportPlayerTo, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus, onSound: playTone });
 if (editsGroup.parent) editsGroup.parent.add(scarletCore.orb);
-scarletTerminal = createScarletTerminal({ graph: G, scene: editsGroup.parent, camera, renderer, playerRig, zeroG, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getEnv: () => env, fireWebhook, scarletCore, scarletTerrain, scarletStudio, onAction: handleAction, onTeleport: teleportPlayerTo, onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onSound: playTone, onStatus: setStatus });
-oneRingHub = createOneRingHub({ graph: G, scene: editsGroup.parent, camera, renderer, playerRig, zeroG, cloudVault, readAssetBuffer, saveAssetBuffer, heavyWorld, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction: handleAction, onEnterPhone2D: () => setPhoneMode(true), onSound: playTone, onStatus: setStatus });
+try {
+  const _zg = (typeof zeroG !== 'undefined' ? zeroG : (typeof zeroGSys !== 'undefined' ? zeroGSys : null));
+  const _fw = (typeof fireWebhook !== 'undefined' ? fireWebhook : (typeof triggerWebhook !== 'undefined' ? triggerWebhook : null));
+  const _scn = (typeof scene !== 'undefined' ? scene : editsGroup?.parent);
+  scarletTerminal = createScarletTerminal({ graph: G, scene: _scn, camera, renderer, playerRig, zeroG: _zg, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getEnv: () => env, fireWebhook: _fw, scarletCore, scarletTerrain, scarletStudio, onAction: handleAction, onTeleport: teleportPlayerTo, onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onSound: playTone, onStatus: setStatus });
+  oneRingHub = createOneRingHub({ graph: G, scene: _scn, camera, renderer, playerRig, zeroG: _zg, cloudVault, readAssetBuffer, saveAssetBuffer, heavyWorld, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction: handleAction, onEnterPhone2D: () => setPhoneMode(true), onSound: playTone, onStatus: setStatus });
+} catch (err) { console.error('Scarlet/Ring boot err:', err); setStatus('Init warn: ' + (err?.message || err)); }
 loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);
 

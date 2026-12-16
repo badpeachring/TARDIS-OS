@@ -122,7 +122,7 @@ export function createScarletTerminal({ graph, scene, camera, renderer, playerRi
     new THREE.PlaneGeometry(1.75, 1.09),
     new THREE.MeshBasicMaterial({ map: holoTex, transparent: true, opacity: 0.94, side: THREE.DoubleSide })
   );
-  const holoFrame = new THREE.Mesh(
+  const holoFrame = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(1.78, 1.12, 0.02)),
     new THREE.LineBasicMaterial({ color: 0xf43f5e })
   );
