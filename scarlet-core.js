@@ -13,7 +13,7 @@ const PERSONAS = {
   lore: 'You are Scarlet in Worldbuilder Mode. Help invent atmospheric sci-fi and fantasy locations, secret rooms, and storylines for this VR universe.'
 };
 
-export function createScarletCore({ graph, materials, terrain, getSpaceKey, getHeadPose, getGroups, getCanvas, onAction, onTeleport, onEnterPhone2D, onStatus, onSound }) {
+export function createScarletCore({ graph, materials, terrain, studio = null, architect = null, getSpaceKey, getHeadPose, getGroups, getCanvas, onAction, onTeleport, onEnterPhone2D, onStatus, onSound }) {
   const $ = id => document.getElementById(id);
   let mode = 'chat';
   let tab = 'chat';
@@ -141,6 +141,8 @@ export function createScarletCore({ graph, materials, terrain, getSpaceKey, getH
       return `Applied your ${sw.name} texture (${blend}) onto ${targetType}!`;
     }
     if (/\bundo\b/.test(t)) { onAction('undo_edit'); return 'Undid your last edit.'; }
+    const studioRes = studio?.tryVoiceCommand?.(t);
+    if (studioRes) return studioRes;
     return null;
   }
 
@@ -263,7 +265,7 @@ export function createScarletCore({ graph, materials, terrain, getSpaceKey, getH
 
   function renderTabs() {
     const bar = $('scTabsBar'); if (!bar) return;
-    const list = [['chat', '💬 Chat'], ['textures', '🎨 Textures'], ['terrain', '🏔️ Terrain'], ['keys', '🔑 Free Keys']];
+    const list = [['chat', '💬 Chat'], ['textures', '🎨 Textures'], ['terrain', '🏔️ Terrain'], ['studio', '✂️ Studio'], ['architect', '🛠️ Architect'], ['keys', '🔑 Keys']];
     bar.innerHTML = '';
     list.forEach(([id, lbl]) => {
       const b = document.createElement('button'); b.type = 'button';
@@ -355,10 +357,12 @@ export function createScarletCore({ graph, materials, terrain, getSpaceKey, getH
 
   function switchTab(t) {
     tab = t; renderTabs();
-    ['chat', 'textures', 'terrain', 'keys'].forEach(k => $('scPane_' + k)?.classList.toggle('hidden', k !== t));
+    ['chat', 'textures', 'terrain', 'studio', 'architect', 'keys'].forEach(k => $('scPane_' + k)?.classList.toggle('hidden', k !== t));
     if (t === 'chat') { renderModeBar(); renderMessages(); }
     if (t === 'textures') renderTexturesPane();
     if (t === 'terrain') renderTerrainPane();
+    if (t === 'studio') studio?.render?.();
+    if (t === 'architect') architect?.render?.();
     if (t === 'keys') renderKeysPane();
   }
 

@@ -20,7 +20,7 @@
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
     <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-3 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.6 • Scarlet AI</div>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.8 • Scarlet Full Suite</div>
         <h1 class='text-2xl font-black text-white mt-1'>Asteroid Citadel</h1>
         <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Asteroid Citadel • 0.0G</div>
       </div>
@@ -180,6 +180,81 @@
           <button id='scTerrFlatBtn' type='button' class='py-2 rounded-xl bg-sky-500/25 border border-sky-400/50 text-sky-200 font-black text-[11px]'>📐 Flatten Build Pad</button>
           <button id='scTerrClearBtn' type='button' class='py-2 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-300 font-bold text-[11px]'>🗑️ Clear Terrain</button>
         </div>
+      </div>
+    </div>
+
+    <!-- TAB: SCARLET STUDIO (KITBASH RIPPER, PREFAB GROUPER, LIGHTING & SMART ARRAY) -->
+    <div id='scPane_studio' class='hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs'>
+      <div class='p-2.5 rounded-xl bg-fuchsia-950/25 border border-fuchsia-400/45 space-y-2'>
+        <div class='font-black text-fuchsia-300 uppercase text-[11px]'>1. ✂️ Kitbash Part Ripper (Steal Sub-Meshes From .GLB)</div>
+        <div class='grid grid-cols-2 gap-1.5'>
+          <label class='py-2 rounded-xl bg-fuchsia-500 text-white font-black text-center text-[11px] cursor-pointer'>📥 Pick .GLB File<input id='scRipFileIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+          <button id='scRipSceneBtn' type='button' class='py-2 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-200 font-black text-[11px]'>🔍 Scan Room .GLB</button>
+        </div>
+        <div id='scRipList' class='space-y-1 max-h-36 overflow-y-auto'></div>
+      </div>
+      <div class='p-2.5 rounded-xl bg-emerald-950/25 border border-emerald-400/45 space-y-2'>
+        <div class='font-black text-emerald-300 uppercase text-[11px]'>2. 🧱 Prefab Grouper (Save Room Layout as 1-Tap Stamp)</div>
+        <div class='flex gap-1.5'>
+          <input id='scGroupNameIn' type='text' placeholder='Stamp name (e.g. Cozy Bunker Lounge)' class='flex-1 bg-black/80 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white text-xs'>
+          <button id='scSaveGroupBtn' type='button' class='px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0'>Save Room</button>
+        </div>
+        <div id='scGroupList' class='space-y-1.5'></div>
+      </div>
+      <div class='p-2.5 rounded-xl bg-amber-950/25 border border-amber-400/45 space-y-2'>
+        <div class='font-black text-amber-300 uppercase text-[11px]'>3. 🌤️ Atmosphere &amp; Lighting Director</div>
+        <div class='flex gap-1.5'>
+          <select id='scMoodSel' class='flex-1 bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] font-bold'>
+            <option value='default'>Default Room</option><option value='candle'>🕯️ Warm Candlelit</option><option value='cyberpunk'>🌆 Cyberpunk Neon</option><option value='moonlight'>🌙 Moonlit Mist</option><option value='sunset'>🌅 Golden Sunset</option><option value='void'>🌌 Deep Space Void</option>
+          </select>
+          <button id='scMoodApplyBtn' type='button' class='px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[11px]'>Apply</button>
+        </div>
+        <div class='flex gap-1.5'>
+          <select id='scOrbColorSel' class='flex-1 bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] font-bold'>
+            <option value='gold'>🟡 Warm Gold Orb</option><option value='cyan'>🔵 Cyber Cyan Orb</option><option value='rose'>🔴 Scarlet Rose Orb</option><option value='emerald'>🟢 Emerald Orb</option><option value='violet'>🟣 Ultraviolet Orb</option>
+          </select>
+          <button id='scDropOrbBtn' type='button' class='px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-[11px]'>+ Drop Orb</button>
+          <button id='scClearLightBtn' type='button' class='px-2.5 py-1.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-300 font-bold text-[10px]'>Reset</button>
+        </div>
+      </div>
+      <div class='p-2.5 rounded-xl bg-sky-950/25 border border-sky-400/45 space-y-2'>
+        <div class='font-black text-sky-300 uppercase text-[11px]'>4. 🧲 Smart Array (Circles &amp; Rows)</div>
+        <select id='scArrayItem' class='w-full bg-black/80 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white text-[11px] font-bold'></select>
+        <div class='grid grid-cols-3 gap-1.5'>
+          <select id='scArrayShape' class='bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] font-bold'><option value='circle'>Circle Ring</option><option value='line'>Straight Row</option></select>
+          <input id='scArrayCount' type='number' value='6' min='2' max='16' placeholder='Qty' class='bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-amber-300 font-mono text-xs text-center'>
+          <input id='scArraySpacing' type='number' value='3.5' min='1.2' max='12' step='0.5' placeholder='Meters' class='bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-cyan-300 font-mono text-xs text-center'>
+        </div>
+        <button id='scSpawnArrayBtn' type='button' class='w-full py-2 rounded-xl bg-sky-400 text-slate-950 font-black text-xs'>🧲 Spawn Smart Array</button>
+      </div>
+    </div>
+
+    <!-- TAB: SCARLET ARCHITECT MODE (SAFE IN-APP SELF-EDITING + ROLLBACK) -->
+    <div id='scPane_architect' class='hidden flex-1 overflow-y-auto p-3 space-y-2.5 text-xs'>
+      <div class='p-2 rounded-xl bg-amber-950/30 border border-amber-400/45 text-[10px] text-amber-100'>Auto-uses your App Forge GitHub token. Every edit runs a <b>Dry Run + Syntax Guard</b> before pushing 1 atomic commit and saves a <b>1-Tap Rollback</b> snapshot.</div>
+      <div class='flex gap-1.5'>
+        <input id='scArchRepo' type='text' value='TARDIS-OS' class='w-28 bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-cyan-300 font-mono text-[11px] font-bold'>
+        <input id='scArchToken' type='password' placeholder='GitHub Token (auto-linked from App Forge)' class='flex-1 bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-white font-mono text-[11px]'>
+        <button id='scArchSaveTokBtn' type='button' class='px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-bold text-[10px]'>Save</button>
+      </div>
+      <div class='space-y-1'>
+        <div class='flex items-center justify-between'><span class='text-[10px] font-black uppercase text-cyan-300'>Target Files (Check 1-3)</span><button id='scArchLoadBtn' type='button' class='text-[10px] text-amber-300 underline font-bold'>↻ Load Files</button></div>
+        <div id='scArchFiles' class='grid grid-cols-2 gap-1 max-h-24 overflow-y-auto text-[10px] font-mono text-slate-200 p-1.5 rounded-xl bg-black/55 border border-slate-800'></div>
+      </div>
+      <input id='scArchReq' type='text' placeholder='What should Scarlet edit? (e.g. Add a jump height slider)' class='w-full bg-black/80 border border-rose-500/45 rounded-xl px-2.5 py-2 text-xs text-white outline-none'>
+      <div class='grid grid-cols-2 gap-1.5'>
+        <button id='scArchDraftBtn' type='button' class='py-2 rounded-xl bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 font-black text-[11px]'>✨ Draft Patch (Free AI)</button>
+        <button id='scArchHandoffBtn' type='button' class='py-2 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-200 font-black text-[11px]'>📋 Copy for Chat ($0)</button>
+      </div>
+      <textarea id='scArchPatchIn' rows='5' spellcheck='false' placeholder='Drafted or pasted JSON patch appears here for approval...' class='w-full bg-[#07040b] border border-amber-500/30 rounded-xl p-2 text-[10px] text-amber-100 font-mono outline-none'></textarea>
+      <div class='grid grid-cols-2 gap-1.5'>
+        <button id='scArchDryBtn' type='button' class='py-2 rounded-xl bg-slate-800 border border-sky-400/50 text-sky-200 font-bold text-xs'>🧪 Dry Run + Syntax</button>
+        <button id='scArchDeployBtn' type='button' class='py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs'>🚀 Approve &amp; Deploy</button>
+      </div>
+      <textarea id='scArchLog' readonly rows='4' placeholder='Architect safety log...' class='w-full bg-black/80 border border-slate-800 rounded-xl p-2 text-[10px] text-emerald-300 font-mono outline-none'></textarea>
+      <div class='flex gap-1.5'>
+        <button id='scArchRollbackBtn' type='button' class='flex-1 py-2 rounded-xl bg-rose-950 border border-rose-500/60 text-rose-200 font-black text-[11px]'>⏪ Emergency Rollback</button>
+        <button id='scArchReloadBtn' type='button' class='hidden px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-[11px]'>↻ Reload App</button>
       </div>
     </div>
 
@@ -455,8 +530,8 @@
       </div>
     </div>
   </div>
-  <script src='./world-graph.js?v=77'></script>
-  <script type='module' src='./tardis-app.js?v=77'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=77').catch(()=>{});</script>
+  <script src='./world-graph.js?v=78'></script>
+  <script type='module' src='./tardis-app.js?v=78'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=78').catch(()=>{});</script>
 </body>
 </html>

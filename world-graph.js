@@ -71,6 +71,8 @@
     if (!extras.terrains || typeof extras.terrains !== 'object') extras.terrains = {};
     if (!extras.bunkers || typeof extras.bunkers !== 'object') extras.bunkers = {};
     if (!extras.materialOverrides || typeof extras.materialOverrides !== 'object') extras.materialOverrides = {};
+    if (!Array.isArray(extras.prefabGroups)) extras.prefabGroups = [];
+    if (!extras.lighting || typeof extras.lighting !== 'object') extras.lighting = {};
     if (!Array.isArray(extras.scans)) extras.scans = [];
     if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
     if (!Array.isArray(extras.webhooks) || !extras.webhooks.length) extras.webhooks = DEFAULT_WEBHOOKS.slice();
@@ -223,6 +225,13 @@
     removeBunker: (sk, id) => { if (extras.bunkers && Array.isArray(extras.bunkers[sk])) { extras.bunkers[sk] = extras.bunkers[sk].filter(b => b.id !== id); saveExtras(); } },
     getMaterialOverrides: (sk) => (extras.materialOverrides && Array.isArray(extras.materialOverrides[sk])) ? extras.materialOverrides[sk] : [],
     setMaterialOverride: (sk, cfg) => { if (!extras.materialOverrides) extras.materialOverrides = {}; if (!Array.isArray(extras.materialOverrides[sk])) extras.materialOverrides[sk] = []; const list = extras.materialOverrides[sk].filter(x => !(x.targetType === cfg.targetType && (x.targetId || '') === (cfg.targetId || ''))); list.push({ ...cfg, ts: Date.now() }); extras.materialOverrides[sk] = list; saveExtras(); },
+    getPrefabGroups: () => Array.isArray(extras.prefabGroups) ? extras.prefabGroups : [],
+    savePrefabGroup: (name, items) => { if (!Array.isArray(extras.prefabGroups)) extras.prefabGroups = []; const g = { id: 'grp_' + Date.now().toString(36), name: String(name || 'Build Stamp').slice(0, 26), items }; extras.prefabGroups.unshift(g); saveExtras(); return g; },
+    removePrefabGroup: (id) => { extras.prefabGroups = (extras.prefabGroups || []).filter(g => g.id !== id); saveExtras(); },
+    getLighting: (sk) => (extras.lighting && extras.lighting[sk]) || null,
+    setLighting: (sk, cfg) => { if (!extras.lighting) extras.lighting = {}; if (cfg) extras.lighting[sk] = cfg; else delete extras.lighting[sk]; saveExtras(); },
+    addLightOrb: (sk, orb) => { if (!extras.lighting) extras.lighting = {}; const cur = extras.lighting[sk] || { mood: 'default', orbs: [] }; if (!Array.isArray(cur.orbs)) cur.orbs = []; cur.orbs.push({ id: 'orb_' + Date.now().toString(36), ...orb }); extras.lighting[sk] = cur; saveExtras(); },
+    clearLighting: (sk) => { if (extras.lighting) { delete extras.lighting[sk]; saveExtras(); } },
     getUndoCount: () => undoStack.length,
     getWebhooks: () => extras.webhooks,
     getActiveWebhook: () => extras.webhooks.find(w => w.id === extras.activeWebhookId) || extras.webhooks[0],

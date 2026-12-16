@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProceduralTextures, makePanelTex } from './textures.js?v=31';
 import { buildSpaceEnvironment } from './environments.js?v=75';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
-import { createTabletSystem } from './tablet-os.js?v=76';
+import { createTabletSystem } from './tablet-os.js?v=78';
 import { createPortalGunModel, createPortalMesh, playPortalSound } from './portal-gun.js?v=41';
 import { createRoomScanner } from './room-scanner.js?v=50';
 import { createHoloLab } from './holo-lab.js?v=50';
@@ -16,7 +16,9 @@ import { buildPrefabMesh, getPrefabMeta } from './prefab-catalog.js?v=75';
 import { createFunnelHub } from './funnel-hub.js?v=75';
 import { createScarletMaterials } from './scarlet-materials.js?v=76';
 import { createScarletTerrain } from './scarlet-terrain.js?v=76';
-import { createScarletCore } from './scarlet-core.js?v=76';
+import { createScarletCore } from './scarlet-core.js?v=78';
+import { createScarletStudio } from './scarlet-studio.js?v=78';
+import { createScarletArchitect } from './scarlet-architect.js?v=78';
 import { createZeroGSystem } from './zero-g.js?v=71';
 import { recordSecretFound } from './sector-core.js?v=71';
 import { createEdenBuilder } from './eden-builder.js?v=72';
@@ -44,7 +46,7 @@ const controls2d = new OrbitControls(camera, renderer.domElement); controls2d.ta
 const roomGroup = new THREE.Group(), worldModelGroup = new THREE.Group(), editsGroup = new THREE.Group(), portalsGroup = new THREE.Group(), measureGroup = new THREE.Group();
 scene.add(roomGroup, worldModelGroup, editsGroup, portalsGroup, measureGroup);
 
-let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, pendingOpenFunnel = false, pendingOpenScarlet = false, bpAssembler = null, funnelHub = null, scarletMaterials = null, scarletTerrain = null, scarletCore = null;
+let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, pendingOpenFunnel = false, pendingOpenScarlet = false, bpAssembler = null, funnelHub = null, scarletMaterials = null, scarletTerrain = null, scarletStudio = null, scarletArchitect = null, scarletCore = null;
 let spawnedBoards = [], webhookButtons = [], animatedProps = [], activePortals = [], measureStartPt = null, liveSketchPts = null, liveSketchLine = null, sketchCtrl = null, portalCooldownUntil = 0;
 let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0, selectedItem = null, selectBox = null, phoneMode = false, phoneShrunk = false, atlasCat = 'all';
 
@@ -296,6 +298,7 @@ function teleportPlayerTo(x, y, z, msg) {
 function rebuildEditsForSpace() {
   clearSelection(); disposeGroup(editsGroup); spawnedBoards = []; webhookButtons = []; animatedProps = []; const k = activeSpaceKey();
   scarletTerrain?.mountForSpace(k, editsGroup, { env, webhookButtons, tex, onSound: playTone });
+  scarletStudio?.mountLightingForSpace(k, editsGroup);
   queueMicrotask(() => scarletMaterials?.applySavedOverrides(k, editsGroup, worldModelGroup));
   G.getSketches(k).forEach(st => { if (!st.pts || st.pts.length < 2) return; const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(st.pts.map(p => new THREE.Vector3(p[0], p[1], p[2]))), Math.max(8, st.pts.length * 2), 0.010, 6, false), new THREE.MeshBasicMaterial({ color: st.color || '#fbbf24' })); mesh.userData.editItem = { kind: 'sketch', id: st.id, label: '3D Sketch', root: mesh }; editsGroup.add(mesh); });
   G.getProps(k).forEach((pr, idx) => {
@@ -678,7 +681,9 @@ document.getElementById('bpPasteSpawnMiniBtn')?.addEventListener('click', () => 
 funnelHub = createFunnelHub({ graph: G, cloudVault, saveAssetBuffer, onAction: handleAction, onAutoPush: autoPushCloud, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus });
 scarletMaterials = createScarletMaterials({ graph: G, onAutoPush: autoPushCloud, onStatus: setStatus });
 scarletTerrain = createScarletTerrain({ graph: G, onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onTeleport: teleportPlayerTo, onStatus: setStatus });
-scarletCore = createScarletCore({ graph: G, materials: scarletMaterials, terrain: scarletTerrain, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getCanvas: () => renderer.domElement, onAction: handleAction, onTeleport: teleportPlayerTo, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus, onSound: playTone });
+scarletStudio = createScarletStudio({ graph: G, cloudVault, saveAssetBuffer, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onStatus: setStatus, onSound: playTone });
+scarletArchitect = createScarletArchitect({ onStatus: setStatus, onSound: playTone });
+scarletCore = createScarletCore({ graph: G, materials: scarletMaterials, terrain: scarletTerrain, studio: scarletStudio, architect: scarletArchitect, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getCanvas: () => renderer.domElement, onAction: handleAction, onTeleport: teleportPlayerTo, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus, onSound: playTone });
 if (editsGroup.parent) editsGroup.parent.add(scarletCore.orb);
 loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);
