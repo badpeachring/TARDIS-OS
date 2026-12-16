@@ -68,6 +68,9 @@
     if (!extras.builtinTransforms) extras.builtinTransforms = {};
     if (!Array.isArray(extras.edenPieces)) extras.edenPieces = [];
     if (!Array.isArray(extras.customProps)) extras.customProps = [];
+    if (!extras.terrains || typeof extras.terrains !== 'object') extras.terrains = {};
+    if (!extras.bunkers || typeof extras.bunkers !== 'object') extras.bunkers = {};
+    if (!extras.materialOverrides || typeof extras.materialOverrides !== 'object') extras.materialOverrides = {};
     if (!Array.isArray(extras.scans)) extras.scans = [];
     if (!Array.isArray(extras.bookmarks) || !extras.bookmarks.length) extras.bookmarks = DEFAULT_BOOKMARKS.slice();
     if (!Array.isArray(extras.webhooks) || !extras.webhooks.length) extras.webhooks = DEFAULT_WEBHOOKS.slice();
@@ -213,6 +216,13 @@
       extras.customProps.unshift(item); saveExtras(); return item;
     },
     removeCustomProp: (id) => { extras.customProps = (extras.customProps || []).filter(p => p.id !== id); saveExtras(); },
+    getTerrain: (sk) => (extras.terrains && extras.terrains[sk]) || null,
+    setTerrain: (sk, data) => { if (!extras.terrains) extras.terrains = {}; if (data) extras.terrains[sk] = data; else delete extras.terrains[sk]; saveExtras(); },
+    getBunkers: (sk) => (extras.bunkers && Array.isArray(extras.bunkers[sk])) ? extras.bunkers[sk] : [],
+    addBunker: (sk, bk) => { if (!extras.bunkers) extras.bunkers = {}; if (!Array.isArray(extras.bunkers[sk])) extras.bunkers[sk] = []; const item = { id: 'bk_' + Date.now().toString(36), ...bk }; extras.bunkers[sk].push(item); saveExtras(); return item; },
+    removeBunker: (sk, id) => { if (extras.bunkers && Array.isArray(extras.bunkers[sk])) { extras.bunkers[sk] = extras.bunkers[sk].filter(b => b.id !== id); saveExtras(); } },
+    getMaterialOverrides: (sk) => (extras.materialOverrides && Array.isArray(extras.materialOverrides[sk])) ? extras.materialOverrides[sk] : [],
+    setMaterialOverride: (sk, cfg) => { if (!extras.materialOverrides) extras.materialOverrides = {}; if (!Array.isArray(extras.materialOverrides[sk])) extras.materialOverrides[sk] = []; const list = extras.materialOverrides[sk].filter(x => !(x.targetType === cfg.targetType && (x.targetId || '') === (cfg.targetId || ''))); list.push({ ...cfg, ts: Date.now() }); extras.materialOverrides[sk] = list; saveExtras(); },
     getUndoCount: () => undoStack.length,
     getWebhooks: () => extras.webhooks,
     getActiveWebhook: () => extras.webhooks.find(w => w.id === extras.activeWebhookId) || extras.webhooks[0],

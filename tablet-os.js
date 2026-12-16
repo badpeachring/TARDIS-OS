@@ -61,7 +61,7 @@ export function createTabletSystem({ graph, onAction, onSound }) {
     const activeWh = graph.getActiveWebhook();
     ctx.fillStyle = 'rgba(10, 12, 18, 0.97)'; ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = '#18130e'; ctx.fillRect(0, 0, cw, 78);
-    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v7.5 • MASTER SCREEN', 22, 46);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('TARDIS OS v7.6 • SCARLET OS', 22, 46);
     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 18px monospace'; ctx.fillText(ui.fps + ' FPS', 488, 46);
     drawBtn(596, 12, 190, 52, ui.passthrough ? 'TARDIS VR' : 'PASSTHRU', '', '#34d399', ui.passthrough, () => onAction('toggle_passthrough'));
     drawBtn(798, 12, 206, 52, 'CLOSE [X]', '', '#f43f5e', false, () => onAction('toggle_tablet'));
@@ -96,7 +96,8 @@ export function createTabletSystem({ graph, onAction, onSound }) {
           }
         });
       }
-      drawBtn(22,  548, 480, 92, 'OPEN PHONE FUNNEL & SOURCES (2D)', '', '#34d399', false, () => onAction('open_funnel_2d'));
+      drawBtn(22,  548, 236, 92, 'PHONE FUNNEL', 'WORLDS / .GLB', '#34d399', false, () => onAction('open_funnel_2d'));
+      drawBtn(266, 548, 236, 92, 'SCARLET AI', 'CHAT/TERRAIN/TEX', '#f43f5e', false, () => onAction('open_scarlet_2d'));
       drawBtn(518, 548, 236, 92, 'UNDO LAST', graph.getUndoCount() + ' STEPS', '#fbbf24', false, () => onAction('undo_edit'));
       drawBtn(766, 548, 236, 92, 'NEXT PAGE', 'PG ' + (ui.buildPage + 1) + '/' + pages, '#38bdf8', false, () => { ui.buildPage = (ui.buildPage + 1) % pages; onSound?.(500, 0.05); drawHandTablet(); });
     } else if (ui.tab === 'bp') {

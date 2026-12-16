@@ -20,7 +20,7 @@
   <div id='launchScreen' class='fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm'>
     <div class='w-full max-w-sm rounded-3xl bg-[#0d0a12]/95 border border-amber-400/45 p-5 shadow-2xl space-y-3 text-center'>
       <div>
-        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.5.1</div>
+        <div class='inline-block px-3 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/60 text-[10px] font-black tracking-widest text-amber-200 uppercase'>TARDIS OS v7.6 • Scarlet AI</div>
         <h1 class='text-2xl font-black text-white mt-1'>Asteroid Citadel</h1>
         <div id='roomLabel' class='text-xs font-mono text-cyan-300 mt-0.5'>Asteroid Citadel • 0.0G</div>
       </div>
@@ -30,7 +30,8 @@
         <button id='phoneTestBtn' type='button' class='w-full py-2.5 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-black text-sm'>Test on Phone (2D Mode)</button>
       </div>
       <div class='grid grid-cols-2 gap-2 pt-2 border-t border-slate-800'>
-        <button id='fnOpenBtnLaunch' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500/35 to-emerald-500/35 border border-emerald-400/65 text-white text-xs font-black'>📱 Phone Funnel: Worlds &amp; Build Menu</button>
+        <button id='scOpenLaunchBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-rose-600/85 to-amber-500/85 border border-rose-300/70 text-white text-xs font-black shadow-lg'>✨ Scarlet AI • Chat, Bunkers &amp; Textures</button>
+        <button id='fnOpenBtnLaunch' type='button' class='col-span-2 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500/35 to-emerald-500/35 border border-emerald-400/65 text-white text-xs font-black'>📱 Phone Funnel: Worlds &amp; Build Menu</button>
         <button id='bpOpenBtnLaunch' type='button' class='py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 text-xs font-black'>📐 Blueprints</button>
         <button id='dbOpenBtnLaunch' type='button' class='py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 text-xs font-black'>Databank ($)</button>
         <button id='atlasOpenBtn' type='button' class='py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/55 text-cyan-100 text-xs font-black'>Scans &amp; Travel</button>
@@ -40,6 +41,7 @@
   </div>
 
   <div id='phoneBar' class='hidden fixed inset-x-0 bottom-0 z-20 p-2 bg-black/85 border-t border-amber-400/35 backdrop-blur-md'>
+    <button id='scFloatBtn' type='button' class='absolute -top-12 right-3 px-3.5 py-2 rounded-full bg-gradient-to-r from-rose-600 to-amber-500 border border-rose-200/70 text-white font-black text-xs shadow-xl'>✨ Scarlet</button>
     <div class='max-w-lg mx-auto space-y-1.5'>
       <div class='flex items-center justify-between text-[11px] px-1'>
         <span id='phoneStatus' class='font-mono text-cyan-300 truncate'>2D Phone Mode • Drag to look</span>
@@ -54,6 +56,140 @@
         <button id='phoneExitBtn' type='button' class='py-2.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-bold text-[10px]'>Home</button>
         <button id='phoneAtlasBtn' type='button' class='hidden'></button>
       </div>
+    </div>
+  </div>
+
+  <!-- SCARLET AI MODAL (JUST CHAT, BUILD COMMANDS, GLB TEXTURE COPIER & TERRAIN/BUNKERS) -->
+  <div id='scarletModal' class='hidden fixed inset-2 z-50 rounded-2xl bg-[#0e0711]/97 border border-rose-500/65 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl max-w-2xl mx-auto my-auto max-h-[94vh]'>
+    <div class='p-2.5 border-b border-rose-900/60 flex items-center justify-between bg-black/65'>
+      <span class='text-xs font-black uppercase tracking-wider text-rose-300'>✨ Scarlet AI • Chat, Terrain &amp; Textures</span>
+      <div class='flex gap-1.5'>
+        <button id='scOrbToggle' type='button' class='px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10px] font-black'>3D Orb</button>
+        <button id='scCloseBtn' type='button' class='px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold'>Close</button>
+      </div>
+    </div>
+    <div id='scTabsBar' class='p-2 flex gap-1.5 overflow-x-auto border-b border-slate-800 bg-black/40'></div>
+    <div id='scStatusLine' class='px-3 py-1 bg-slate-950 text-[10px] font-mono text-amber-300 border-b border-slate-800 truncate'>Ready — Free Local Commands Active ($0)</div>
+
+    <!-- TAB 1: CHAT & VOICE -->
+    <div id='scPane_chat' class='flex-1 flex flex-col min-h-0 p-2.5 space-y-2 text-xs'>
+      <div class='flex gap-1.5'>
+        <button id='scModeChatBtn' type='button' class='flex-1 py-1.5 rounded-lg bg-rose-500 text-white font-black text-[11px]'>💬 Just Chat (No World Edits)</button>
+        <button id='scModeBuildBtn' type='button' class='flex-1 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 font-bold text-[11px]'>🛠️ Build &amp; Command</button>
+      </div>
+      <div id='scPersonaRow' class='flex flex-wrap items-center gap-2 text-[10px]'>
+        <select id='scPersonaSel' class='flex-1 bg-black/80 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold'>
+          <option value='scarlet'>✨ Scarlet (Witty Companion)</option>
+          <option value='brainstorm'>💡 Creative Brainstorm Partner</option>
+          <option value='shop'>🔧 Shop &amp; Fabrication Advisor</option>
+          <option value='lore'>🌌 VR Worldbuilder &amp; Lore</option>
+        </select>
+        <label class='flex items-center gap-1 text-slate-300'><input id='scVoiceToggle' type='checkbox' checked> 🔊 Voice</label>
+        <label class='flex items-center gap-1 text-cyan-300'><input id='scVisionToggle' type='checkbox'> 👁️ See</label>
+        <button id='scClearChatBtn' type='button' class='px-2 py-1 rounded bg-slate-800 text-slate-300 font-bold'>Clear</button>
+      </div>
+      <div id='scQuickCmds' class='hidden flex gap-1.5 overflow-x-auto pb-0.5'>
+        <button type='button' data-sc-quick='dig a bunker under me' class='px-2.5 py-1 rounded-full bg-cyan-950 border border-cyan-400/50 text-cyan-200 font-bold text-[10px] shrink-0'>🕳️ Dig Bunker</button>
+        <button type='button' data-sc-quick='raise a dirt hill' class='px-2.5 py-1 rounded-full bg-amber-950 border border-amber-400/50 text-amber-200 font-bold text-[10px] shrink-0'>🏔️ Raise Hill</button>
+        <button type='button' data-sc-quick='dig a crater pit' class='px-2.5 py-1 rounded-full bg-orange-950 border border-orange-400/50 text-orange-200 font-bold text-[10px] shrink-0'>⛏️ Dig Pit</button>
+        <button type='button' data-sc-quick='drop a campfire ring' class='px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-400/50 text-emerald-200 font-bold text-[10px] shrink-0'>🔥 Campfire</button>
+      </div>
+      <div id='scChatLog' class='flex-1 overflow-y-auto space-y-2 p-2 rounded-xl bg-black/55 border border-slate-800 min-h-[170px]'></div>
+      <div class='flex gap-1.5'>
+        <button id='scMicBtn' type='button' class='px-3 py-2 rounded-xl bg-rose-500/25 border border-rose-400/60 text-rose-200 font-black text-sm shrink-0'>🎙️</button>
+        <input id='scChatIn' type='text' placeholder='Chat with Scarlet or say: dig a bunker under this house...' class='flex-1 bg-black/80 border border-rose-500/40 rounded-xl px-3 py-2 text-xs text-white outline-none'>
+        <button id='scSendBtn' type='button' class='px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 font-black text-xs shrink-0'>Send</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: GLB TEXTURE COPIER & OVERLAY PAINTER -->
+    <div id='scPane_textures' class='hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs'>
+      <div class='p-2.5 rounded-xl bg-rose-950/25 border border-rose-400/40 space-y-2'>
+        <div class='font-black text-rose-300 uppercase text-[11px]'>1. Rip Textures From Any .GLB</div>
+        <div class='grid grid-cols-2 gap-1.5'>
+          <label class='py-2 rounded-xl bg-rose-500 text-white font-black text-center text-[11px] cursor-pointer'>📥 Pick .GLB File<input id='scGlbTexIn' type='file' accept='.glb,.gltf' class='hidden'></label>
+          <button id='scScanSceneTexBtn' type='button' class='py-2 rounded-xl bg-cyan-500/25 border border-cyan-400/55 text-cyan-200 font-black text-[11px]'>🔍 Scan Live Scene</button>
+        </div>
+        <div class='flex items-center gap-1 text-[10px]'>
+          <span class='text-slate-400 font-bold mr-1'>Atlas Crop:</span>
+          <button type='button' data-sc-crop='full' class='px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-black'>Full</button>
+          <button type='button' data-sc-crop='center' class='px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-bold'>Center</button>
+          <button type='button' data-sc-crop='tl' class='px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-bold'>TL</button>
+          <button type='button' data-sc-crop='tr' class='px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-bold'>TR</button>
+          <button type='button' data-sc-crop='bl' class='px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-bold'>BL</button>
+          <button type='button' data-sc-crop='br' class='px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-bold'>BR</button>
+        </div>
+        <div id='scExtractedList' class='space-y-1.5 max-h-36 overflow-y-auto'></div>
+      </div>
+      <div class='p-2.5 rounded-xl bg-black/55 border border-amber-400/40 space-y-2'>
+        <div class='font-black text-amber-300 uppercase text-[11px]'>2. Saved Swatch Vault (Tap to Select)</div>
+        <div id='scSwatchGrid' class='grid grid-cols-3 gap-1.5 max-h-36 overflow-y-auto'></div>
+        <div class='grid grid-cols-2 gap-1.5'>
+          <select id='scPaintTarget' class='col-span-2 bg-black/85 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-[11px] font-bold'></select>
+          <select id='scBlendMode' class='bg-black/85 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] font-bold'>
+            <option value='replace'>Full Replace</option>
+            <option value='overlay'>Overlay Blend</option>
+            <option value='multiply'>Multiply (Grime/Grain)</option>
+            <option value='screen'>Screen (Glow Layer)</option>
+            <option value='alpha'>Translucent Alpha</option>
+          </select>
+          <div class='flex gap-1 items-center bg-black/70 border border-slate-700 rounded-xl px-2 py-1 text-[10px]'>
+            <span>Tile</span><input id='scTileScale' type='number' value='2' min='0.5' max='12' step='0.5' class='w-10 bg-transparent text-amber-300 font-mono text-center'>
+            <span>Op</span><input id='scBlendOpacity' type='number' value='0.8' min='0.1' max='1' step='0.1' class='w-10 bg-transparent text-cyan-300 font-mono text-center'>
+          </div>
+        </div>
+        <button id='scApplyTexBtn' type='button' class='w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-400 text-slate-950 font-black text-xs'>🎨 Apply / Overlay Texture Now</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: TERRAIN & UNDERGROUND BUNKERS -->
+    <div id='scPane_terrain' class='hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs'>
+      <div class='p-2.5 rounded-xl bg-cyan-950/30 border border-cyan-400/45 space-y-2'>
+        <div class='font-black text-cyan-300 uppercase text-[11px]'>1. Dig Underground Bunker Beneath Current Spot</div>
+        <div class='grid grid-cols-2 gap-1.5'>
+          <input id='scBunkerName' type='text' placeholder='Bunker Name (e.g. Secret Shop)' class='col-span-2 bg-black/80 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white text-xs'>
+          <select id='scBunkerStyle' class='bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] font-bold'>
+            <option value='concrete'>Concrete Bunker</option>
+            <option value='dirt_cavern'>Dirt &amp; Timber Cavern</option>
+            <option value='scifi_vault'>Sci-Fi Vault</option>
+            <option value='basement'>Secret Cellar</option>
+          </select>
+          <select id='scBunkerSize' class='bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] font-bold'>
+            <option value='10'>Medium (10m × 12m)</option>
+            <option value='14' selected>Large (14m × 16m)</option>
+            <option value='20'>Mega Vault (20m × 22m)</option>
+          </select>
+        </div>
+        <div class='grid grid-cols-2 gap-1.5'>
+          <button id='scDigBunkerBtn' type='button' class='py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs'>🕳️ Dig Bunker Under Me</button>
+          <button id='scExitBunkerBtn' type='button' class='py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/55 text-emerald-200 font-black text-xs'>⬆️ Return to Surface</button>
+        </div>
+        <div id='scBunkerList' class='space-y-1.5'></div>
+      </div>
+      <div class='p-2.5 rounded-xl bg-amber-950/25 border border-amber-400/40 space-y-2'>
+        <div class='font-black text-amber-300 uppercase text-[11px]'>2. Terrain Sculptor (Dirt, Hills, Pits &amp; Pads)</div>
+        <div class='flex gap-1.5'>
+          <select id='scTerrSurf' class='flex-1 bg-black/80 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] font-bold'>
+            <option value='dirt'>🟤 Rich Dirt</option><option value='grass'>🟢 Lush Grass</option><option value='stone'>🪨 Bedrock Stone</option><option value='sand'>🏜️ Desert Sand</option><option value='snow'>❄️ Alpine Snow</option><option value='concrete'>⬜ Concrete</option>
+          </select>
+          <button id='scTerrPaintBtn' type='button' class='px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[11px]'>Paint / Spawn</button>
+        </div>
+        <div class='grid grid-cols-2 gap-1.5'>
+          <button id='scTerrRaiseBtn' type='button' class='py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-black text-[11px]'>⛰️ Raise Hill Ahead</button>
+          <button id='scTerrDigBtn' type='button' class='py-2 rounded-xl bg-orange-500/25 border border-orange-400/50 text-orange-200 font-black text-[11px]'>⛏️ Dig Pit Ahead</button>
+          <button id='scTerrFlatBtn' type='button' class='py-2 rounded-xl bg-sky-500/25 border border-sky-400/50 text-sky-200 font-black text-[11px]'>📐 Flatten Build Pad</button>
+          <button id='scTerrClearBtn' type='button' class='py-2 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-300 font-bold text-[11px]'>🗑️ Clear Terrain</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: FREE NO-CARD AI KEYS -->
+    <div id='scPane_keys' class='hidden flex-1 overflow-y-auto p-3 space-y-2.5 text-xs'>
+      <div class='p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-400/45 text-[11px] text-emerald-100'>All three providers below offer permanent <b>$0 free tiers with NO credit card</b>. Keys stay strictly in this device\'s browser storage (never pushed to GitHub).</div>
+      <div class='space-y-1'><div class='flex justify-between'><span class='font-bold text-amber-300'>1. Google AI Studio (Gemini Free + Vision)</span><a href='https://aistudio.google.com/apikey' target='_blank' class='text-cyan-300 underline'>Get Free Key ↗</a></div><input id='scKeyGemini' type='password' placeholder='AIza...' class='w-full bg-black/80 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-mono text-[11px]'></div>
+      <div class='space-y-1'><div class='flex justify-between'><span class='font-bold text-cyan-300'>2. Groq Cloud (Fast Llama 3.3 Backup)</span><a href='https://console.groq.com/keys' target='_blank' class='text-cyan-300 underline'>Get Free Key ↗</a></div><input id='scKeyGroq' type='password' placeholder='gsk_...' class='w-full bg-black/80 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-mono text-[11px]'></div>
+      <div class='space-y-1'><div class='flex justify-between'><span class='font-bold text-fuchsia-300'>3. OpenRouter (openrouter/free Backup)</span><a href='https://openrouter.ai/keys' target='_blank' class='text-cyan-300 underline'>Get Free Key ↗</a></div><input id='scKeyOr' type='password' placeholder='sk-or-v1-...' class='w-full bg-black/80 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-mono text-[11px]'></div>
+      <button id='scSaveKeysBtn' type='button' class='w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-xs'>💾 Save Free Keys on Device</button>
     </div>
   </div>
 
@@ -241,6 +377,7 @@
     </div>
     <div class='p-3.5 overflow-y-auto space-y-3 text-xs'>
       <div class='grid grid-cols-2 gap-2'>
+        <button id='scOpenStudioBtn' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-rose-600/80 to-amber-500/80 border border-rose-300/60 text-white font-black'>✨ Scarlet AI • Chat, Bunkers &amp; Textures</button>
         <button id='fnOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500/35 to-emerald-500/35 border border-emerald-400/60 text-white font-black'>📱 Phone Funnel: Worlds &amp; Build Menu</button>
         <button id='bpOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 font-black'>📐 3D Storage Blueprints &amp; Cut Lists</button>
         <button id='dbOpenBtnStudio' type='button' class='col-span-2 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 font-black'>Open Asset Databank ($) &amp; 3D Inspector</button>
@@ -318,8 +455,8 @@
       </div>
     </div>
   </div>
-  <script src='./world-graph.js?v=76'></script>
-  <script type='module' src='./tardis-app.js?v=76'></script>
-  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=76').catch(()=>{});</script>
+  <script src='./world-graph.js?v=77'></script>
+  <script type='module' src='./tardis-app.js?v=77'></script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=77').catch(()=>{});</script>
 </body>
 </html>

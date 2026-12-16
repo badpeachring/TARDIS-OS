@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProceduralTextures, makePanelTex } from './textures.js?v=31';
 import { buildSpaceEnvironment } from './environments.js?v=75';
 import { createChalkboardSystem } from './chalkboard.js?v=31';
-import { createTabletSystem } from './tablet-os.js?v=75';
+import { createTabletSystem } from './tablet-os.js?v=76';
 import { createPortalGunModel, createPortalMesh, playPortalSound } from './portal-gun.js?v=41';
 import { createRoomScanner } from './room-scanner.js?v=50';
 import { createHoloLab } from './holo-lab.js?v=50';
@@ -14,6 +14,9 @@ import { createDatabankUI } from './databank-ui.js?v=74';
 import { createBlueprintAssembler, computeCutList, AI_BLUEPRINT_PROMPT_TEMPLATE } from './blueprint-assembler.js?v=74';
 import { buildPrefabMesh, getPrefabMeta } from './prefab-catalog.js?v=75';
 import { createFunnelHub } from './funnel-hub.js?v=75';
+import { createScarletMaterials } from './scarlet-materials.js?v=76';
+import { createScarletTerrain } from './scarlet-terrain.js?v=76';
+import { createScarletCore } from './scarlet-core.js?v=76';
 import { createZeroGSystem } from './zero-g.js?v=71';
 import { recordSecretFound } from './sector-core.js?v=71';
 import { createEdenBuilder } from './eden-builder.js?v=72';
@@ -41,7 +44,7 @@ const controls2d = new OrbitControls(camera, renderer.domElement); controls2d.ta
 const roomGroup = new THREE.Group(), worldModelGroup = new THREE.Group(), editsGroup = new THREE.Group(), portalsGroup = new THREE.Group(), measureGroup = new THREE.Group();
 scene.add(roomGroup, worldModelGroup, editsGroup, portalsGroup, measureGroup);
 
-let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, pendingOpenFunnel = false, bpAssembler = null, funnelHub = null;
+let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, pendingOpenFunnel = false, pendingOpenScarlet = false, bpAssembler = null, funnelHub = null, scarletMaterials = null, scarletTerrain = null, scarletCore = null;
 let spawnedBoards = [], webhookButtons = [], animatedProps = [], activePortals = [], measureStartPt = null, liveSketchPts = null, liveSketchLine = null, sketchCtrl = null, portalCooldownUntil = 0;
 let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0, selectedItem = null, selectBox = null, phoneMode = false, phoneShrunk = false, atlasCat = 'all';
 
@@ -277,8 +280,23 @@ function firePortalGun(ray) {
   ensureAudio(); playPortalSound(audioCtx, false); rebuildPortalsForSpace(); setStatus('Portal -> ' + G.getSpace(destId).name);
 }
 
+function teleportPlayerTo(x, y, z, msg) {
+  if (renderer.xr.isPresenting) {
+    playerRig.position.set(x, y + (G.getState().settings.seatedBoost || 0), z);
+  } else {
+    const dx = camera.position.x - controls2d.target.x;
+    const dz = camera.position.z - controls2d.target.z;
+    controls2d.target.set(x, y + 1.4, z);
+    camera.position.set(x + (Math.abs(dx) < 0.2 ? 0 : dx), y + 1.85, z + (Math.abs(dz) < 0.2 ? 3.2 : dz));
+    controls2d.update();
+  }
+  playTone(580, 0.12, 'triangle');
+  if (msg) setStatus(msg);
+}
 function rebuildEditsForSpace() {
   clearSelection(); disposeGroup(editsGroup); spawnedBoards = []; webhookButtons = []; animatedProps = []; const k = activeSpaceKey();
+  scarletTerrain?.mountForSpace(k, editsGroup, { env, webhookButtons, tex, onSound: playTone });
+  queueMicrotask(() => scarletMaterials?.applySavedOverrides(k, editsGroup, worldModelGroup));
   G.getSketches(k).forEach(st => { if (!st.pts || st.pts.length < 2) return; const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(st.pts.map(p => new THREE.Vector3(p[0], p[1], p[2]))), Math.max(8, st.pts.length * 2), 0.010, 6, false), new THREE.MeshBasicMaterial({ color: st.color || '#fbbf24' })); mesh.userData.editItem = { kind: 'sketch', id: st.id, label: '3D Sketch', root: mesh }; editsGroup.add(mesh); });
   G.getProps(k).forEach((pr, idx) => {
     if (pr.type === 'board') { const cb = createChalkboardSystem({ boardId: pr.id || (k + '_b' + idx), graph: G, woodTex: tex.walnutWood, onSound: playTone }); cb.group.position.set(pr.pos[0], pr.pos[1], pr.pos[2]); cb.group.rotation.y = pr.rotY || 0; cb.group.scale.setScalar(0.82); cb.group.userData.editItem = { kind: 'prop', id: pr.id, label: 'Chalkboard', root: cb.group }; editsGroup.add(cb.group); spawnedBoards.push(cb); }
@@ -340,9 +358,10 @@ async function handleAction(action, payload) {
     } else if (action === 'open_atlas_2d') { if (!renderer.xr.isPresenting) openAtlasModal('scans'); else { pendingOpenAtlas = true; renderer.xr.getSession()?.end().catch(() => {}); } }
     else if (action === 'open_blueprints_2d') { if (!renderer.xr.isPresenting) openBlueprintModal(); else { pendingOpenBp = true; renderer.xr.getSession()?.end().catch(() => {}); } }
     else if (action === 'open_funnel_2d') { if (!renderer.xr.isPresenting) funnelHub?.openModal('intake'); else { pendingOpenFunnel = true; renderer.xr.getSession()?.end().catch(() => {}); } }
+    else if (action === 'open_scarlet_2d') { if (!renderer.xr.isPresenting) scarletCore?.openModal('chat'); else { pendingOpenScarlet = true; renderer.xr.getSession()?.end().catch(() => {}); } }
     else if (action === 'add_preset_world' && payload) { const sp = G.addPresetWorld(payload); autoPushCloud(); playVworp(); setPassthrough(false); tabletSys.hideMainScreen(); skeletonHands.setScreenOpenVisual(false); loadSpace(sp.id, false); }
-    else if (action === 'spawn_prefab' && payload) { const meta = getPrefabMeta(payload); const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); const flY = tabletSys.ui.passthrough ? 0 : (renderer.xr.isPresenting ? Math.max(0, playerRig.position.y - G.getState().settings.seatedBoost) : Math.max(0, controls2d.target.y - 1.4)); G.addProp(activeSpaceKey(), { type: 'prefab', prefabId: payload, pos: [+(pos.x + dir.x * 2.3).toFixed(2), +flY.toFixed(2), +(pos.z + dir.z * 2.3).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) }); playTone(760, 0.09); rebuildEditsForSpace(); autoPushCloud(); setStatus('Dropped ' + meta.name); }
-    else if (action === 'spawn_custom_prop' && payload) { const cp = G.getCustomProps().find(x => x.id === payload); if (!cp) return setStatus('Prop not found'); const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); const flY = tabletSys.ui.passthrough ? 0 : (renderer.xr.isPresenting ? Math.max(0, playerRig.position.y - G.getState().settings.seatedBoost) : Math.max(0, controls2d.target.y - 1.4)); G.addProp(activeSpaceKey(), { type: 'glb_prop', name: cp.name, dbKey: cp.dbKey, driveFileId: cp.driveFileId, url: cp.url, scale: cp.scale || 1.2, pos: [+(pos.x + dir.x * 2.3).toFixed(2), +flY.toFixed(2), +(pos.z + dir.z * 2.3).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) }); playTone(820, 0.09); rebuildEditsForSpace(); autoPushCloud(); setStatus('Dropped ' + cp.name); }
+    else if (action === 'spawn_prefab' && payload) { const meta = getPrefabMeta(payload); const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); const flY = tabletSys.ui.passthrough ? 0 : (renderer.xr.isPresenting ? (playerRig.position.y - G.getState().settings.seatedBoost) : (controls2d.target.y - 1.4)); G.addProp(activeSpaceKey(), { type: 'prefab', prefabId: payload, pos: [+(pos.x + dir.x * 2.3).toFixed(2), +flY.toFixed(2), +(pos.z + dir.z * 2.3).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) }); playTone(760, 0.09); rebuildEditsForSpace(); autoPushCloud(); setStatus('Dropped ' + meta.name); }
+    else if (action === 'spawn_custom_prop' && payload) { const cp = G.getCustomProps().find(x => x.id === payload); if (!cp) return setStatus('Prop not found'); const { pos, dir } = getHeadPose(); dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize(); const flY = tabletSys.ui.passthrough ? 0 : (renderer.xr.isPresenting ? (playerRig.position.y - G.getState().settings.seatedBoost) : (controls2d.target.y - 1.4)); G.addProp(activeSpaceKey(), { type: 'glb_prop', name: cp.name, dbKey: cp.dbKey, driveFileId: cp.driveFileId, url: cp.url, scale: cp.scale || 1.2, pos: [+(pos.x + dir.x * 2.3).toFixed(2), +flY.toFixed(2), +(pos.z + dir.z * 2.3).toFixed(2)], rotY: +Math.atan2(-dir.x, -dir.z).toFixed(2) }); playTone(820, 0.09); rebuildEditsForSpace(); autoPushCloud(); setStatus('Dropped ' + cp.name); }
     else if (action === 'bp_prev' || action === 'bp_next') { const b = bpAssembler?.cycleCatalog(action === 'bp_next' ? 1 : -1); syncBpUi(); setStatus('Plan: ' + (b?.name || '')); }
     else if (action === 'bp_spawn_1to1' || action === 'bp_spawn_mini') { await spawnSelectedBlueprint(bpAssembler?.getSelectedCatalogBp(), action === 'bp_spawn_mini' ? 'mini' : '1to1'); }
     else if (action === 'bp_step_prev') { bpAssembler?.stepDelta(-1); syncBpUi(); }
@@ -542,14 +561,15 @@ renderer.domElement.addEventListener('pointerup', e => {
 async function launchXR(startInMR = false) {
   if (!navigator.xr) return alert('No VR headset detected. Tap Test on Phone (2D Mode) instead!');
   try {
-    ensureAudio(); ['officeDock', 'webhookModal', 'studioDrawer', 'atlasModal', 'cloudModal', 'databankModal', 'blueprintModal', 'funnelModal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+    ensureAudio(); ['officeDock', 'webhookModal', 'studioDrawer', 'atlasModal', 'cloudModal', 'databankModal', 'blueprintModal', 'funnelModal', 'scarletModal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
     const arOk = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
     const session = await navigator.xr.requestSession(arOk ? 'immersive-ar' : 'immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'plane-detection', 'mesh-detection', 'hit-test', 'anchors'] });
     document.getElementById('launchScreen').classList.add('hidden'); document.getElementById('phoneBar').classList.add('hidden');
     session.addEventListener('end', () => {
       document.getElementById('launchScreen').classList.remove('hidden');
       playerRig.position.y = 0; playerRig.scale.setScalar(1); portalGun.group.visible = false; tabletSys.hideMainScreen(); zeroG.hidePowersPanel(); zeroG.hideAllVisuals(); edenBuilder.hidePanel(); setPassthrough(false);
-      if (pendingOpenFunnel) { pendingOpenFunnel = false; setTimeout(() => funnelHub?.openModal('intake'), 180); }
+      if (pendingOpenScarlet) { pendingOpenScarlet = false; setTimeout(() => scarletCore?.openModal('chat'), 180); }
+      else if (pendingOpenFunnel) { pendingOpenFunnel = false; setTimeout(() => funnelHub?.openModal('intake'), 180); }
       else if (pendingOpenBp) { pendingOpenBp = false; setTimeout(() => openBlueprintModal(), 180); }
       else if (pendingOpenAtlas) { pendingOpenAtlas = false; setTimeout(() => openAtlasModal('scans'), 180); }
       else if (pendingOpenWh) { pendingOpenWh = false; setTimeout(() => { renderWebhookModal(); document.getElementById('webhookModal').classList.remove('hidden'); }, 180); }
@@ -656,6 +676,10 @@ document.getElementById('bpExportGlbBtn')?.addEventListener('click', () => bpAss
 document.getElementById('bpPasteSpawn1to1Btn')?.addEventListener('click', () => handlePasteBlueprint('1to1'));
 document.getElementById('bpPasteSpawnMiniBtn')?.addEventListener('click', () => handlePasteBlueprint('mini'));
 funnelHub = createFunnelHub({ graph: G, cloudVault, saveAssetBuffer, onAction: handleAction, onAutoPush: autoPushCloud, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus });
+scarletMaterials = createScarletMaterials({ graph: G, onAutoPush: autoPushCloud, onStatus: setStatus });
+scarletTerrain = createScarletTerrain({ graph: G, onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onTeleport: teleportPlayerTo, onStatus: setStatus });
+scarletCore = createScarletCore({ graph: G, materials: scarletMaterials, terrain: scarletTerrain, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getCanvas: () => renderer.domElement, onAction: handleAction, onTeleport: teleportPlayerTo, onEnterPhone2D: () => setPhoneMode(true), onStatus: setStatus, onSound: playTone });
+if (editsGroup.parent) editsGroup.parent.add(scarletCore.orb);
 loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);
 
@@ -665,7 +689,7 @@ renderer.setAnimationLoop((now, frame) => {
     if (now - lastFps > 1500) { tabletSys.ui.fps = Math.round((frames * 1000) / (now - lastFps)); frames = 0; lastFps = now; tabletSys.ui.scanSummary = roomScanner.getSummary(); if ((renderer.xr.isPresenting || phoneMode) && (tabletSys.ui.visible || tabletSys.wallGroup.visible)) tabletSys.redrawAll(); }
     if (frame) roomScanner.update(frame, renderer.xr.getReferenceSpace());
     camera.getWorldPosition(headW);
-    holoLab.update(now, dt); bpAssembler?.update(now, dt); animatedProps.forEach(fn => fn(now, dt)); activePortals.forEach(pm => { pm.vortex.rotation.z -= dt * 2.2; });
+    holoLab.update(now, dt); bpAssembler?.update(now, dt); scarletCore?.update(now, dt); animatedProps.forEach(fn => fn(now, dt)); activePortals.forEach(pm => { pm.vortex.rotation.z -= dt * 2.2; });
     if (selectBox && selectedItem?.root) selectBox.update();
     let warpPower = 0; if (warpTimer > 0) { warpTimer -= dt; warpPower = Math.sin(Math.max(0, warpTimer / 3.1) * Math.PI); if (warpTimer <= 0 && pendingWarpDest) { const d = pendingWarpDest; pendingWarpDest = null; loadSpace(d, false); } }
     if (!tabletSys.ui.passthrough) env?.update(now, dt, warpPower, headW);
