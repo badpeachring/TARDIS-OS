@@ -287,7 +287,8 @@ export function createScarletStudio({ graph, cloudVault, saveAssetBuffer, getSpa
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
       setStatus('Inspecting ' + f.name + ' sub-parts...');
       try {
-        const gltf = await new Promise((res, rej) => getLoader().parse(await f.arrayBuffer(), '', res, rej));
+        const buf = await f.arrayBuffer();
+        const gltf = await new Promise((res, rej) => getLoader().parse(buf, '', res, rej));
         rippedParts = collectPartsFromRoot(gltf.scene || gltf.scenes?.[0], f.name.replace(/\.[^.]+$/, ''));
         setStatus('Found ' + rippedParts.length + ' extractable part(s) in ' + f.name);
         render();
