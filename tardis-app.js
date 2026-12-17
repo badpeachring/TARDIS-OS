@@ -21,8 +21,8 @@ import { createScarletStudio } from './scarlet-studio.js?v=86';
 import { createScarletArchitect } from './scarlet-architect.js?v=78';
 import { createScarletTerminal } from './scarlet-terminal.js?v=86';
 import { createHeavyWorldLoader } from './heavy-world.js?v=93';
-import { createOneRingHub } from './one-ring.js?v=92';
-import { installVrPerfGuard } from './vr-perf-guard.js?v=93';
+import { createOneRingHub } from './one-ring.js?v=94';
+import { installVrPerfGuard } from './vr-perf-guard.js?v=94';
 import { createPhoneControls } from './phone-controls.js?v=89';
 import { createZeroGSystem } from './zero-g.js?v=71';
 import { recordSecretFound } from './sector-core.js?v=71';
@@ -704,7 +704,7 @@ try {
   const _skh = (typeof skeletonHands !== 'undefined' ? skeletonHands : null);
   oneRingHub = createOneRingHub({ graph: G, scene: _scn, camera, renderer, playerRig, zeroG: _zg, skeletonHands: _skh, cloudVault, readAssetBuffer, saveAssetBuffer, heavyWorld, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction: handleAction, onEnterPhone2D: () => setPhoneMode(true), onSound: playTone, onStatus: setStatus });
   phoneControls = createPhoneControls({ camera, renderer, controls2d, getEnv: () => env });
-  vrPerfGuard = installVrPerfGuard({ scene: _scn, camera, renderer });
+  vrPerfGuard = installVrPerfGuard({ scene: _scn, camera, renderer, skeletonHands: _skh });
 } catch (err) { console.error('Scarlet/Ring boot err:', err); setStatus('Init warn: ' + (err?.message || err)); }
 loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);

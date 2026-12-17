@@ -95,7 +95,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   const $ = id => document.getElementById(id);
   let hubOpen = false;
   let hubPage = 'root';
-  let attachMode = 'arm'; // 'arm' | 'pin'
+  let attachMode = 'arm';
   let hubNeedsSnap = true;
   let travelPage = 0;
   let prefabPage = 0;
@@ -111,13 +111,14 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   let ringLoading = false;
   let wasPresenting = false;
   let hoveredId = '';
+  const FAR_VEC = new THREE.Vector3(0, -500, 0);
 
-  // === 0. ONE-SHOT LEGACY ARM BUTTON CLEANUP (NEVER RUNS PER-FRAME) ===
+  // === 0. SAFE ONE-SHOT LEGACY WRIST BUTTON DISABLE (NEVER RETURNS NULL TO CALLERS) ===
   function neutralizeMesh(m) {
     if (!m || m.userData?.isOneRingUI) return;
     m.visible = false;
     if (m.userData) { m.userData.isButton = false; m.userData.onActivate = null; }
-    if (m.position) m.position.set(0, -500, 0);
+    if (m.scale) m.scale.setScalar(0.0001);
   }
 
   function purgeLegacyArmButtons() {
@@ -125,11 +126,16 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       Object.keys(skeletonHands).forEach(k => {
         const val = skeletonHands[k];
         if (typeof val === 'function') {
-          if (/btn|button|abort|power/i.test(k)) skeletonHands[k] = () => null;
-          else if (/setScreenOpenVisual|setPowersOpenVisual/i.test(k)) skeletonHands[k] = () => {};
-        } else if (Array.isArray(val) && /btn|button|interact|poke|cuff/i.test(k)) {
+          if (/get.*(btn|button|abort|power)/i.test(k) && /world|pos|vec/i.test(k)) {
+            skeletonHands[k] = (out) => {
+              if (out && typeof out.set === 'function') return out.set(0, -500, 0);
+              return FAR_VEC.set(0, -500, 0);
+            };
+          } else if (/setScreenOpenVisual|setPowersOpenVisual/i.test(k)) {
+            skeletonHands[k] = () => {};
+          }
+        } else if (Array.isArray(val) && /btn|button|cuff/i.test(k)) {
           val.forEach(neutralizeMesh);
-          val.length = 0;
         } else if (val && val.isObject3D && /btn|button|cuff|abort|power|wrist|panel/i.test(k)) {
           val.visible = false;
           val.traverse(neutralizeMesh);
@@ -153,7 +159,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
         const p = o.parent;
         if (p && p !== root && p !== scene && p !== playerRig && !p.userData?.isOneRingUI && p.children.length <= 8) {
           const hasJoints = p.children.some(ch => ch.joints || /joint|finger|bone/i.test(ch.name || ''));
-          if (!hasJoints) { p.visible = false; }
+          if (!hasJoints) p.visible = false;
         }
       });
     });
@@ -355,11 +361,10 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   touchCursor.visible = false;
   hubGroup.add(touchCursor);
 
-  // Shared invisible laser hitbox pool for controller/ray clicks (zero texture overhead)
   const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide });
   const vrButtons = [ringHitMesh];
   const laserHits = [];
-  let activeRegions = []; // { id, x, y, w, h, fn } in canvas pixel space
+  let activeRegions = [];
 
   function makeLaserHit(id, px, py, pw, ph) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry((pw / CW) * HUB_W, (ph / CH) * HUB_H), hitMat);
@@ -580,7 +585,6 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       drawBtnBox('tile_' + i, 22 + col * 334, 126 + row * 282, 312, 260, t.t, t.s, t.c || '#fbbf24', t.fn, false);
     });
 
-    // Toggle invisible laser hitboxes cleanly
     laserHits.forEach(lh => { lh.mesh.visible = activeRegions.some(r => r.id === lh.id); });
     hubTex.needsUpdate = true;
   }
@@ -733,7 +737,6 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       const dot = palmNorm.dot(ringToHead);
       palmFacing = ringArmed ? (dot > 0.22) : (dot > 0.36);
 
-      // Anchor tablet above left wrist AND shifted 13cm inward toward center vision (never cut off in left peripherals)
       if (wristJoint && wristJoint.visible && wristJoint.position.lengthSq() > 0.0001) {
         wristJoint.getWorldPosition(wristPos);
       } else {
@@ -790,7 +793,6 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     auraRing.scale.setScalar(0.78 + wakeLevel * 0.42 + (ringArmed ? Math.sin(now * 0.006) * 0.08 : 0));
     auraRing.lookAt(headPos);
 
-    // Locate right index fingertip (or right controller tip)
     let hasRightTip = false;
     if (rightIdx >= 0) {
       const rHand = renderer.xr.getHand(rightIdx);
@@ -826,17 +828,14 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       leftTrigPrev = false;
     }
 
-    // === UPDATE LEFT-ARM ATTACHED (OR PINNED) SINGLE-CANVAS HOLOGRAPHIC TABLET ===
     if (hubOpen) {
       hubGroup.visible = true;
       if (attachMode === 'arm' && hasArmAnchor) {
-        // Keep at least 36cm from eyes so raising your hand never shoves the tablet into your face
         fromHead.copy(desiredHubPos).sub(headPos);
         const dEye = fromHead.length();
         if (dEye > 0.001 && dEye < 0.36) {
           desiredHubPos.copy(headPos).addScaledVector(fromHead, 0.36 / dEye);
         }
-        // Gimbal-safe camera-up billboard (never flips or freezes when looking straight down)
         lookMat.lookAt(headPos, desiredHubPos, camUp);
         desiredHubQuat.setFromRotationMatrix(lookMat);
         const smooth = Math.min(1, dt * 14);
@@ -858,7 +857,6 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
         hubNeedsSnap = false;
       }
 
-      // === DIRECT FINGERTIP TOUCH DETECTION ===
       let nextHover = '';
       if (hasRightTip) {
         hubGroup.updateMatrixWorld();
