@@ -8,44 +8,20 @@ const MODAL_IDS = [
 
 export function createPhoneControls({ camera, renderer, controls2d, getEnv }) {
   let active = false;
-  let yaw = Math.PI;
+  let yaw = 0;
   let pitch = 0;
   let joyX = 0;
   let joyY = 0;
   let flyDir = 0;
   let turbo = false;
-  let joyTouchId = null;
-  let lookTouchId = null;
+  let joyPtrId = null;
+  let lookPtrId = null;
   let lookLastX = 0;
   let lookLastY = 0;
   let lookMoved = false;
-  let mouseLookDown = false;
 
-  const lastCamPos = new THREE.Vector3(9999, 9999, 9999);
-  const lookDir = new THREE.Vector3(0, 0, -1);
+  const lastCamPos = new THREE.Vector3(99999, 99999, 99999);
   const tmpDir = new THREE.Vector3();
-
-  // Build sleek non-blocking mobile HUD overlay
-  const hud = document.createElement('div');
-  hud.id = 'phoneControlsHud';
-  hud.className = 'hidden fixed inset-0 z-10 pointer-events-none select-none';
-  hud.innerHTML = `
-    <div id='phJoyBase' class='pointer-events-auto fixed left-4 bottom-24 w-28 h-28 rounded-full bg-black/45 border-2 border-amber-400/55 backdrop-blur-sm shadow-[0_0_20px_rgba(0,0,0,0.45)] flex items-center justify-center touch-none'>
-      <div class='w-10 h-10 rounded-full border border-amber-300/25 pointer-events-none'></div>
-      <div id='phJoyKnob' class='absolute w-12 h-12 rounded-full bg-gradient-to-br from-amber-300/90 to-orange-500/90 border-2 border-white/80 shadow-lg pointer-events-none'></div>
-    </div>
-    <div class='pointer-events-auto fixed right-3.5 bottom-24 flex flex-col gap-2 touch-none'>
-      <button id='phSpeedBtn' type='button' class='w-11 h-9 rounded-xl bg-black/65 border border-cyan-400/60 text-cyan-200 font-mono font-black text-[11px] backdrop-blur-sm active:scale-95'>1x</button>
-      <button id='phFlyUp' type='button' aria-label='Fly Up' class='w-11 h-11 rounded-xl bg-black/65 border border-amber-400/65 text-amber-200 font-black text-base backdrop-blur-sm active:bg-amber-400 active:text-slate-950'>▲</button>
-      <button id='phFlyDn' type='button' aria-label='Fly Down' class='w-11 h-11 rounded-xl bg-black/65 border border-amber-400/65 text-amber-200 font-black text-base backdrop-blur-sm active:bg-amber-400 active:text-slate-950'>▼</button>
-    </div>`;
-  document.body.appendChild(hud);
-
-  const joyBase = document.getElementById('phJoyBase');
-  const joyKnob = document.getElementById('phJoyKnob');
-  const speedBtn = document.getElementById('phSpeedBtn');
-  const flyUpBtn = document.getElementById('phFlyUp');
-  const flyDnBtn = document.getElementById('phFlyDn');
 
   function isModalOpen() {
     return MODAL_IDS.some(id => {
@@ -63,33 +39,89 @@ export function createPhoneControls({ camera, renderer, controls2d, getEnv }) {
     return !!(barOn && launchOff);
   }
 
-  function syncAnglesFromCamera() {
-    if (controls2d?.target) {
-      tmpDir.copy(controls2d.target).sub(camera.position);
-      if (tmpDir.lengthSq() < 0.0001) camera.getWorldDirection(tmpDir);
-    } else {
-      camera.getWorldDirection(tmpDir);
-    }
-    tmpDir.normalize();
-    yaw = Math.atan2(tmpDir.x, tmpDir.z);
-    pitch = Math.max(-1.35, Math.min(1.35, Math.asin(Math.max(-1, Math.min(1, tmpDir.y)))));
+  // Hard-mute OrbitControls.update() whenever Phone 2D Mode is active so it can NEVER push camera backward
+  if (controls2d && !controls2d.__phOrigUpdate) {
+    controls2d.__phOrigUpdate = controls2d.update.bind(controls2d);
+    controls2d.update = function (...args) {
+      if (active || isPhone2DVisible()) return false;
+      return controls2d.__phOrigUpdate(...args);
+    };
   }
 
-  function applyLookToCamera() {
-    const cp = Math.cos(pitch);
-    lookDir.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp).normalize();
-    if (controls2d?.target) {
-      controls2d.target.copy(camera.position).addScaledVector(lookDir, 0.25);
+  // Build sleek non-blocking mobile HUD overlay
+  const existingHud = document.getElementById('phoneControlsHud');
+  if (existingHud) existingHud.remove();
+  const hud = document.createElement('div');
+  hud.id = 'phoneControlsHud';
+  hud.className = 'hidden fixed inset-0 z-10 pointer-events-none select-none';
+  hud.innerHTML = `
+    <div id='phJoyBase' class='pointer-events-auto fixed left-4 bottom-24 w-28 h-28 rounded-full bg-black/45 border-2 border-amber-400/55 backdrop-blur-sm shadow-[0_0_20px_rgba(0,0,0,0.45)] flex items-center justify-center touch-none'>
+      <div class='w-10 h-10 rounded-full border border-amber-300/25 pointer-events-none'></div>
+      <div id='phJoyKnob' class='absolute w-12 h-12 rounded-full bg-gradient-to-br from-amber-300/90 to-orange-500/90 border-2 border-white/80 shadow-lg pointer-events-none'></div>
+    </div>
+    <div class='pointer-events-auto fixed right-3.5 bottom-24 flex flex-col gap-2 touch-none'>
+      <button id='phResetBtn' type='button' aria-label='Recenter at Spawn' class='w-11 h-9 rounded-xl bg-black/65 border border-emerald-400/65 text-emerald-200 font-black text-sm backdrop-blur-sm active:bg-emerald-400 active:text-slate-950'>⌂</button>
+      <button id='phSpeedBtn' type='button' class='w-11 h-9 rounded-xl bg-black/65 border border-cyan-400/60 text-cyan-200 font-mono font-black text-[11px] backdrop-blur-sm active:scale-95'>1x</button>
+      <button id='phFlyUp' type='button' aria-label='Fly Up' class='w-11 h-11 rounded-xl bg-black/65 border border-amber-400/65 text-amber-200 font-black text-base backdrop-blur-sm active:bg-amber-400 active:text-slate-950'>▲</button>
+      <button id='phFlyDn' type='button' aria-label='Fly Down' class='w-11 h-11 rounded-xl bg-black/65 border border-amber-400/65 text-amber-200 font-black text-base backdrop-blur-sm active:bg-amber-400 active:text-slate-950'>▼</button>
+    </div>`;
+  document.body.appendChild(hud);
+
+  const joyBase = document.getElementById('phJoyBase');
+  const joyKnob = document.getElementById('phJoyKnob');
+  const resetBtn = document.getElementById('phResetBtn');
+  const speedBtn = document.getElementById('phSpeedBtn');
+  const flyUpBtn = document.getElementById('phFlyUp');
+  const flyDnBtn = document.getElementById('phFlyDn');
+
+  function stopAllInput() {
+    joyPtrId = null;
+    lookPtrId = null;
+    joyX = 0;
+    joyY = 0;
+    flyDir = 0;
+    if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
+  }
+
+  function syncAnglesFromCamera(preferTarget = true) {
+    let ok = false;
+    if (preferTarget && controls2d?.target) {
+      tmpDir.copy(controls2d.target).sub(camera.position);
+      if (tmpDir.lengthSq() > 0.04) { tmpDir.normalize(); ok = true; }
     }
-    camera.lookAt(camera.position.x + lookDir.x, camera.position.y + lookDir.y, camera.position.z + lookDir.z);
+    if (!ok) {
+      camera.getWorldDirection(tmpDir);
+      if (tmpDir.lengthSq() > 0.0001) { tmpDir.normalize(); ok = true; }
+    }
+    if (ok) {
+      yaw = Math.atan2(-tmpDir.x, -tmpDir.z);
+      pitch = Math.max(-1.35, Math.min(1.35, Math.asin(Math.max(-1, Math.min(1, tmpDir.y)))));
+    }
+  }
+
+  function applyCamera() {
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    const fwdX = -Math.sin(yaw);
+    const fwdZ = -Math.cos(yaw);
+    if (controls2d?.target) {
+      controls2d.target.set(
+        camera.position.x + fwdX * 2.0,
+        camera.position.y - 0.2,
+        camera.position.z + fwdZ * 2.0
+      );
+    }
     lastCamPos.copy(camera.position);
   }
 
-  function resetJoystick() {
-    joyTouchId = null;
-    joyX = 0;
-    joyY = 0;
-    if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
+  function recenterAtSpawn() {
+    stopAllInput();
+    const env = getEnv?.();
+    const sp = env?.spawn || { x: 0, y: 0, z: 3.5 };
+    camera.position.set(sp.x || 0, (sp.y || 0) + 1.6, sp.z || 3.5);
+    yaw = 0;
+    pitch = 0;
+    applyCamera();
   }
 
   function updateJoystickFromPoint(clientX, clientY) {
@@ -106,43 +138,53 @@ export function createPhoneControls({ camera, renderer, controls2d, getEnv }) {
     if (joyKnob) joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
   }
 
-  // Left-thumb joystick multi-touch handlers
-  joyBase.addEventListener('touchstart', e => {
+  // Left-thumb joystick using Pointer Capture (cannot get stuck on release)
+  joyBase.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
-    if (joyTouchId !== null) return;
-    const t = e.changedTouches[0];
-    joyTouchId = t.identifier;
-    updateJoystickFromPoint(t.clientX, t.clientY);
-  }, { passive: false });
-
-  joyBase.addEventListener('touchmove', e => {
+    if (joyPtrId !== null) return;
+    joyPtrId = e.pointerId;
+    try { joyBase.setPointerCapture(e.pointerId); } catch {}
+    updateJoystickFromPoint(e.clientX, e.clientY);
+  });
+  joyBase.addEventListener('pointermove', e => {
+    if (e.pointerId !== joyPtrId) return;
     e.preventDefault(); e.stopPropagation();
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyTouchId) { updateJoystickFromPoint(t.clientX, t.clientY); break; }
-    }
-  }, { passive: false });
-
+    updateJoystickFromPoint(e.clientX, e.clientY);
+  });
   const endJoy = e => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyTouchId) { resetJoystick(); break; }
-    }
+    if (e.pointerId !== joyPtrId) return;
+    joyPtrId = null; joyX = 0; joyY = 0;
+    if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
   };
-  joyBase.addEventListener('touchend', endJoy, { passive: true });
-  joyBase.addEventListener('touchcancel', endJoy, { passive: true });
+  joyBase.addEventListener('pointerup', endJoy);
+  joyBase.addEventListener('pointercancel', endJoy);
+  joyBase.addEventListener('lostpointercapture', endJoy);
 
-  // Fly Up / Fly Down hold buttons
+  // Fly Up / Down hold buttons using Pointer Capture (no ghost mousedown)
   function wireHoldBtn(el, dirVal) {
-    const start = e => { e.preventDefault(); e.stopPropagation(); flyDir = dirVal; };
-    const stop = e => { e.stopPropagation(); if (flyDir === dirVal) flyDir = 0; };
-    el.addEventListener('touchstart', start, { passive: false });
-    el.addEventListener('touchend', stop, { passive: true });
-    el.addEventListener('touchcancel', stop, { passive: true });
-    el.addEventListener('mousedown', start);
-    el.addEventListener('mouseup', stop);
-    el.addEventListener('mouseleave', stop);
+    let holdPtr = null;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      holdPtr = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch {}
+      flyDir = dirVal;
+    });
+    const stop = e => {
+      if (holdPtr !== null && e.pointerId !== holdPtr) return;
+      holdPtr = null;
+      if (flyDir === dirVal) flyDir = 0;
+    };
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointercancel', stop);
+    el.addEventListener('lostpointercapture', stop);
   }
   wireHoldBtn(flyUpBtn, 1);
   wireHoldBtn(flyDnBtn, -1);
+
+  resetBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    recenterAtSpawn();
+  });
 
   speedBtn.addEventListener('click', e => {
     e.stopPropagation();
@@ -154,61 +196,41 @@ export function createPhoneControls({ camera, renderer, controls2d, getEnv }) {
     speedBtn.classList.toggle('text-cyan-200', !turbo);
   });
 
-  // Canvas swipe-to-look (simultaneous with left-thumb joystick; quick taps still click 3D doors/buttons)
+  // Right-thumb / canvas swipe-to-look (simultaneous with joystick; quick taps still click 3D objects)
   const dom = renderer.domElement;
-  dom.addEventListener('touchstart', e => {
+  dom.addEventListener('pointerdown', e => {
     if (!active || isModalOpen()) return;
-    if (lookTouchId !== null) return;
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyTouchId) continue;
-      lookTouchId = t.identifier;
-      lookLastX = t.clientX;
-      lookLastY = t.clientY;
-      lookMoved = false;
-      break;
-    }
-  }, { passive: true });
-
-  dom.addEventListener('touchmove', e => {
-    if (!active || lookTouchId === null || isModalOpen()) return;
-    for (const t of e.changedTouches) {
-      if (t.identifier !== lookTouchId) continue;
-      const dx = t.clientX - lookLastX;
-      const dy = t.clientY - lookLastY;
-      if (!lookMoved && Math.hypot(dx, dy) < 4) return;
-      lookMoved = true;
-      lookLastX = t.clientX;
-      lookLastY = t.clientY;
-      const sens = 0.0052;
-      yaw -= dx * sens;
-      pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * sens));
-      applyLookToCamera();
-      break;
-    }
-  }, { passive: true });
-
+    if (e.pointerId === joyPtrId || lookPtrId !== null) return;
+    lookPtrId = e.pointerId;
+    lookLastX = e.clientX;
+    lookLastY = e.clientY;
+    lookMoved = false;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!active || e.pointerId !== lookPtrId || isModalOpen()) return;
+    const dx = e.clientX - lookLastX;
+    const dy = e.clientY - lookLastY;
+    if (!lookMoved && Math.hypot(dx, dy) < 4) return;
+    lookMoved = true;
+    lookLastX = e.clientX;
+    lookLastY = e.clientY;
+    const sens = 0.0048;
+    yaw -= dx * sens;
+    pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * sens));
+    applyCamera();
+  });
   const endLook = e => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === lookTouchId) { lookTouchId = null; break; }
-    }
+    if (e.pointerId === lookPtrId) lookPtrId = null;
   };
-  dom.addEventListener('touchend', endLook, { passive: true });
-  dom.addEventListener('touchcancel', endLook, { passive: true });
+  window.addEventListener('pointerup', endLook);
+  window.addEventListener('pointercancel', endLook);
+  window.addEventListener('blur', stopAllInput);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAllInput(); });
 
-  // Mouse drag fallback if ever opened on desktop
-  dom.addEventListener('mousedown', e => {
-    if (!active || isModalOpen() || e.button !== 0) return;
-    mouseLookDown = true; lookLastX = e.clientX; lookLastY = e.clientY;
+  // Immediately disable OrbitControls the moment Phone 2D button is tapped
+  document.getElementById('phoneTestBtn')?.addEventListener('click', () => {
+    if (controls2d) { controls2d.enabled = false; controls2d.enableDamping = false; controls2d.autoRotate = false; }
   });
-  window.addEventListener('mousemove', e => {
-    if (!active || !mouseLookDown || isModalOpen()) return;
-    const dx = e.clientX - lookLastX, dy = e.clientY - lookLastY;
-    lookLastX = e.clientX; lookLastY = e.clientY;
-    yaw -= dx * 0.0045;
-    pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * 0.0045));
-    applyLookToCamera();
-  });
-  window.addEventListener('mouseup', () => { mouseLookDown = false; });
 
   function update(dt) {
     const shouldRun = isPhone2DVisible();
@@ -218,58 +240,60 @@ export function createPhoneControls({ camera, renderer, controls2d, getEnv }) {
     if (!shouldRun) {
       if (active) {
         active = false;
-        resetJoystick();
-        flyDir = 0;
-        lookTouchId = null;
+        stopAllInput();
       }
       return;
+    }
+
+    if (controls2d) {
+      if (controls2d.enabled) controls2d.enabled = false;
+      if (controls2d.enableDamping) controls2d.enableDamping = false;
+      if (controls2d.autoRotate) controls2d.autoRotate = false;
     }
 
     if (!active) {
       active = true;
-      if (controls2d) {
-        controls2d.enabled = false;
-        controls2d.enableDamping = false;
-        controls2d.minDistance = 0.05;
-        controls2d.maxDistance = 500;
-      }
-      syncAnglesFromCamera();
-      applyLookToCamera();
+      stopAllInput();
+      syncAnglesFromCamera(true);
+      applyCamera();
       return;
     }
 
-    if (controls2d && controls2d.enabled) controls2d.enabled = false;
-
-    // Detect external warp/teleport (e.g. entering a bunker or changing worlds)
+    // Detect external space load or bunker teleport and snap cleanly without drift
     if (camera.position.distanceTo(lastCamPos) > 0.65) {
-      syncAnglesFromCamera();
-      applyLookToCamera();
+      stopAllInput();
+      syncAnglesFromCamera(true);
+      applyCamera();
       return;
     }
 
     if (modalUp) {
-      if (joyX || joyY) resetJoystick();
-      flyDir = 0;
+      if (joyX || joyY || flyDir) stopAllInput();
       return;
     }
 
     const env = getEnv?.();
-    const baseSpd = (env?.isFreeRoamSpace || (env?.bounds?.maxR || 0) > 60) ? 9.5 : 4.2;
+    const baseSpd = (env?.isFreeRoamSpace || (env?.bounds?.maxR || 0) > 60) ? 8.5 : 4.0;
     const spd = baseSpd * (turbo ? 2.5 : 1.0);
-    const step = Math.min(dt || 0.016, 0.06);
+    const step = Math.min(dt || 0.016, 0.05);
 
-    if (Math.abs(joyX) > 0.06 || Math.abs(joyY) > 0.06 || flyDir !== 0) {
-      const fwdX = Math.sin(yaw);
-      const fwdZ = Math.cos(yaw);
+    if (Math.abs(joyX) > 0.08 || Math.abs(joyY) > 0.08 || flyDir !== 0) {
+      const fwdX = -Math.sin(yaw);
+      const fwdZ = -Math.cos(yaw);
+      const rightX = Math.cos(yaw);
+      const rightZ = -Math.sin(yaw);
       const moveFwd = -joyY;
       const moveRight = joyX;
-      camera.position.x += (fwdX * moveFwd + (-fwdZ) * moveRight) * spd * step;
-      camera.position.z += (fwdZ * moveFwd + fwdX * moveRight) * spd * step;
+      camera.position.x += (fwdX * moveFwd + rightX * moveRight) * spd * step;
+      camera.position.z += (fwdZ * moveFwd + rightZ * moveRight) * spd * step;
       camera.position.y += flyDir * (spd * 0.78) * step;
+      applyCamera();
+    } else {
+      camera.rotation.order = 'YXZ';
+      camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      lastCamPos.copy(camera.position);
     }
-
-    applyLookToCamera();
   }
 
-  return { update, syncAnglesFromCamera };
+  return { update, syncAnglesFromCamera, recenterAtSpawn };
 }
