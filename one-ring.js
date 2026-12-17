@@ -91,7 +91,7 @@ function tagOneRingTree(obj) {
   obj.traverse(o => { o.userData.isOneRingUI = true; o.userData.noPaint = true; });
 }
 
-export function createOneRingHub({ graph, scene, camera, renderer, playerRig, zeroG, skeletonHands = null, cloudVault = null, readAssetBuffer = null, saveAssetBuffer = null, heavyWorld = null, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction, onEnterPhone2D, onSound, onStatus }) {
+export function createOneRingHub({ graph, scene, camera, renderer, playerRig, zeroG, skeletonHands = null, hoverSkiff = null, cloudVault = null, readAssetBuffer = null, saveAssetBuffer = null, heavyWorld = null, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction, onEnterPhone2D, onSound, onStatus }) {
   const $ = id => document.getElementById(id);
   let hubOpen = false;
   let hubPage = 'root';
@@ -409,7 +409,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
           { t: 'TRAVEL',  s: 'WORLDS • HEAVY .GLB', c: '#38bdf8', fn: () => { hubPage = 'travel'; travelPage = 0; renderHub(); } },
           { t: 'BUILD',   s: 'OBJECTS • FUNNEL',    c: '#34d399', fn: () => { hubPage = 'build'; renderHub(); } },
           { t: 'EDIT',    s: 'MOVE • UNDO • SCALE', c: '#fbbf24', fn: () => { hubPage = 'edit'; renderHub(); } },
-          { t: 'POWERS',  s: 'ZERO-G • ABORT',      c: '#c084fc', fn: () => { hubPage = 'powers'; renderHub(); } },
+          { t: 'POWERS',  s: 'SKIFF • ZERO-G',      c: '#c084fc', fn: () => { hubPage = 'powers'; renderHub(); } },
           { t: 'SYSTEM',  s: 'AR • CLOUD • RING',   c: '#94a3b8', fn: () => { hubPage = 'system'; renderHub(); } }
         ]
       };
@@ -506,13 +506,20 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       };
     }
     if (hubPage === 'powers') {
+      const skSeated = !!hoverSkiff?.isSeated?.();
+      const skOut = !!hoverSkiff?.isSpawned?.();
+      const skTile = skSeated
+        ? { t: 'EXIT SKIFF',  s: 'DISMOUNT HERE',  c: '#f43f5e', fn: () => { closeHub(); hoverSkiff?.exitSkiff(); } }
+        : (skOut
+          ? { t: 'BOARD SKIFF', s: 'RECALL & ENTER', c: '#22d3ee', fn: () => { closeHub(); hoverSkiff?.spawnInFront(); hoverSkiff?.enterSkiff(); } }
+          : { t: 'HOVER SKIFF', s: 'SPAWN VEHICLE',  c: '#22d3ee', fn: () => { closeHub(); hoverSkiff?.spawnInFront(); } });
       return {
-        title: 'POWERS & SAFETY', sub: 'ZERO-G • SHRINK • ESCAPE',
+        title: 'POWERS & SKIFF', sub: 'SEATED FLIGHT • ZERO-G',
         tiles: [
+          skTile,
           { t: 'ZERO-G PANEL', s: '10 FLIGHT POWERS',  c: '#fbbf24', fn: () => { closeHub(); onAction('toggle_powers'); } },
           { t: 'SHRINK 14%',   s: 'MICRO / NORMAL',    c: '#38bdf8', fn: () => { onAction('toggle_shrink'); } },
-          { t: 'ABORT -> HOME',s: 'ALL OFF • TARDIS',  c: '#f43f5e', fn: () => { closeHub(); try { zeroG?.disableAll?.(); zeroG?.setAllOff?.(); } catch {} onAction('return_tardis'); } },
-          { t: 'CYCLE MOOD',   s: 'ROOM ATMOSPHERE',   c: '#c084fc', fn: () => { onAction('cycle_mood'); } },
+          { t: 'ABORT -> HOME',s: 'ALL OFF • TARDIS',  c: '#f43f5e', fn: () => { closeHub(); try { hoverSkiff?.exitSkiff?.(); zeroG?.disableAll?.(); zeroG?.setAllOff?.(); } catch {} onAction('return_tardis'); } },
           { t: 'CITADEL 0.0G', s: 'HOME ASTEROID',     c: '#34d399', fn: () => { closeHub(); onAction('warp_direct', 'asteroid_home'); } },
           { t: 'CONSOLE ROOM', s: 'CAPALDI TARDIS',    c: '#f59e0b', fn: () => { closeHub(); onAction('return_tardis'); } }
         ]
