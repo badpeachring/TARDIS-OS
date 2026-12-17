@@ -92,17 +92,45 @@ export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, heavyWorld
     const el = document.getElementById('fnPresetWorldsList'); if (!el) return;
     el.innerHTML = '';
     const curSpaces = graph.getSpaces();
+    const syncBtn = document.createElement('button'); syncBtn.type = 'button';
+    syncBtn.className = 'w-full py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/55 text-cyan-200 font-black text-[11px]';
+    syncBtn.textContent = '☁️ Sync Worlds & Drive Session From Cloud';
+    syncBtn.onclick = async () => {
+      setFnStatus('Syncing worlds & Drive token from Cloud Vault...');
+      const n = await heavyWorld?.syncRemoteHeavyWorlds?.(false);
+      renderWorldsPane();
+      setFnStatus(n ? (`✅ Synced ${n} world update(s) from Cloud!`) : '✅ Worlds list is up to date with Cloud Vault.');
+    };
+    el.appendChild(syncBtn);
     const imported = curSpaces.filter(s => s.type === 'glb_world' || s.isHeavy);
     if (imported.length) {
       const hdr = document.createElement('div'); hdr.className = 'text-[10px] font-black uppercase tracking-wider text-fuchsia-300 pt-1'; hdr.textContent = 'My Funneled & Heavy Sketchfab Worlds (' + imported.length + ')';
       el.appendChild(hdr);
       imported.forEach(sp => {
         const card = document.createElement('div');
-        card.className = 'p-2.5 rounded-xl bg-fuchsia-950/35 border border-fuchsia-400/50 flex items-center justify-between gap-2';
-        card.innerHTML = `<div class='min-w-0 flex-1'><div class='font-black text-white text-xs truncate'>🌍 ${sp.name}</div><div class='text-[10px] font-mono text-fuchsia-200'>${sp.isHeavy ? ('HEAVY STREAM • ' + (sp.sizeMb || '?') + ' MB') : 'Imported .GLB World'}${sp.driveFileId ? ' • ☁️ 5TB Drive' : ''}</div></div>`;
-        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'px-2.5 py-1.5 rounded-lg bg-fuchsia-400 text-slate-950 font-black text-[11px] shrink-0'; btn.textContent = 'Warp Now';
+        card.className = 'p-2.5 rounded-xl bg-fuchsia-950/35 border border-fuchsia-400/50 space-y-2';
+        const statusBadge = sp.driveFileId ? '☁️ In 5TB Drive' : '⚠️ Phone-Only (Not in Drive)';
+        card.innerHTML = `<div class='min-w-0'><div class='font-black text-white text-xs truncate'>🌍 ${sp.name}</div><div class='text-[10px] font-mono text-fuchsia-200'>${sp.isHeavy ? ('HEAVY • ' + (sp.sizeMb || '?') + ' MB') : 'Imported .GLB'} • <span class='${sp.driveFileId ? 'text-emerald-300' : 'text-amber-300'}'>${statusBadge}</span></div></div>`;
+        const row = document.createElement('div'); row.className = 'flex gap-1.5';
+        if (!sp.driveFileId && heavyWorld?.pushLocalWorldToDrive) {
+          const pushB = document.createElement('button'); pushB.type = 'button'; pushB.className = 'flex-1 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-black text-[10px]'; pushB.textContent = '☁️ Push to Drive';
+          pushB.onclick = async () => {
+            try { await heavyWorld.pushLocalWorldToDrive(sp, m => setFnStatus(m)); setFnStatus(`✅ ${sp.name} uploaded to 5TB Drive & synced to Quest 3!`); renderWorldsPane(); }
+            catch (e) { setFnStatus('❌ ' + e.message); }
+          };
+          row.appendChild(pushB);
+        } else if (sp.driveFileId && heavyWorld?.precacheWorldOnDevice) {
+          const cacheB = document.createElement('button'); cacheB.type = 'button'; cacheB.className = 'flex-1 py-1.5 rounded-lg bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 font-black text-[10px]'; cacheB.textContent = '⬇️ Cache for VR';
+          heavyWorld.hasLocalCache?.(sp).then(has => { if (has) { cacheB.textContent = '✅ Cached Locally'; cacheB.className = 'flex-1 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-black text-[10px]'; } });
+          cacheB.onclick = async () => {
+            try { await heavyWorld.precacheWorldOnDevice(sp, m => setFnStatus(m)); renderWorldsPane(); }
+            catch (e) { setFnStatus('❌ ' + e.message); }
+          };
+          row.appendChild(cacheB);
+        }
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'px-3 py-1.5 rounded-lg bg-fuchsia-400 text-slate-950 font-black text-[11px] shrink-0'; btn.textContent = 'Warp Now';
         btn.onclick = () => { closeModal(); onEnterPhone2D?.(); onAction('warp_direct', sp.id); };
-        card.appendChild(btn); el.appendChild(card);
+        row.appendChild(btn); card.appendChild(row); el.appendChild(card);
       });
     }
     EXTRA_WORLD_PRESETS.forEach(w => {
@@ -206,7 +234,7 @@ export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, heavyWorld
       setFnStatus('Opening Google Drive permission prompt...');
       try {
         await heavyWorld.reconnectDriveWithScopes();
-        setFnStatus('✅ 5TB Drive Connected! Tap ☁️ Scan 5TB Drive or Upload.');
+        setFnStatus('✅ 5TB Drive Connected & Relayed to Quest 3! Tap Scan or Upload.');
       } catch (err) { setFnStatus('❌ ' + err.message); }
     });
     document.getElementById('fnScanDriveWorldsBtn')?.addEventListener('click', async () => {

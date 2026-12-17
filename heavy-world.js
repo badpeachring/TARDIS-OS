@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { getApps } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const HW_DB = 'tardis_heavy_worlds_v1';
 const HW_STORE = 'blobs';
 const DRV_TOK_KEY = 'tardis_drive_tok_v1';
+const DRV_TOK_LOCAL = 'tardis_drive_tok_v2';
 const DRV_FOLDER_NAME = 'TARDIS-OS-Vault';
 const CHUNK_BYTES = 8 * 1024 * 1024;
 
@@ -63,6 +65,77 @@ export async function readHeavyBlob(key) {
   } catch { return null; }
 }
 
+function readLegacyLoftBuf(dbKey) {
+  if (!dbKey) return Promise.resolve(null);
+  return new Promise(res => {
+    try {
+      const req = indexedDB.open('tardis_loft_db', 1);
+      req.onsuccess = () => {
+        try {
+          const g = req.result.transaction('files', 'readonly').objectStore('files').get(dbKey);
+          g.onsuccess = () => res(g.result || null);
+          g.onerror = () => res(null);
+        } catch { res(null); }
+      };
+      req.onerror = () => res(null);
+    } catch { res(null); }
+  });
+}
+
+function saveLocalToken(tok, exp) {
+  if (!tok) return;
+  const expiresAt = exp || (Date.now() + 52 * 60 * 1000);
+  try { sessionStorage.setItem(DRV_TOK_KEY, tok); } catch {}
+  try { localStorage.setItem(DRV_TOK_LOCAL, JSON.stringify({ tok, exp: expiresAt })); } catch {}
+}
+
+function clearLocalToken() {
+  try { sessionStorage.removeItem(DRV_TOK_KEY); } catch {}
+  try { localStorage.removeItem(DRV_TOK_LOCAL); } catch {}
+}
+
+function readValidLocalToken() {
+  try {
+    const raw = localStorage.getItem(DRV_TOK_LOCAL);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (obj?.tok && Number(obj.exp || 0) > Date.now() + 15000) {
+        try { sessionStorage.setItem(DRV_TOK_KEY, obj.tok); } catch {}
+        return obj.tok;
+      }
+    }
+  } catch {}
+  return sessionStorage.getItem(DRV_TOK_KEY) || '';
+}
+
+async function relayTokenToCloud(tok) {
+  try {
+    const app = getApps()[0];
+    if (!app || !tok) return;
+    const u = getAuth(app).currentUser;
+    if (!u) return;
+    const exp = Date.now() + 52 * 60 * 1000;
+    await setDoc(doc(getFirestore(app), 'users', u.uid, 'tardis', 'drive_relay'), { tok, exp, updatedAt: Date.now() });
+  } catch {}
+}
+
+async function pullRelayedTokenFromCloud() {
+  try {
+    const app = getApps()[0];
+    if (!app) return '';
+    const u = getAuth(app).currentUser;
+    if (!u) return '';
+    const snap = await getDoc(doc(getFirestore(app), 'users', u.uid, 'tardis', 'drive_relay'));
+    if (!snap.exists()) return '';
+    const d = snap.data();
+    if (d?.tok && Number(d.exp || 0) > Date.now() + 15000) {
+      saveLocalToken(d.tok, d.exp);
+      return d.tok;
+    }
+  } catch {}
+  return '';
+}
+
 async function parseDriveErr(res, prefix) {
   let detail = '';
   try {
@@ -70,18 +143,18 @@ async function parseDriveErr(res, prefix) {
     detail = j?.error?.message || j?.error?.errors?.[0]?.reason || '';
   } catch {}
   if (res.status === 401) {
-    try { sessionStorage.removeItem(DRV_TOK_KEY); } catch {}
-    return prefix + ': Session expired — tap Reconnect 5TB Drive.';
+    clearLocalToken();
+    return prefix + ': Drive token expired — tap Reconnect Drive on phone or Quest 2D.';
   }
   if (res.status === 403) {
     if (/disabled|not been used|accessNotConfigured/i.test(detail)) {
-      return 'Drive API is OFF on skill-tree-4cffd — enable Google Drive API in Cloud Console first.';
+      return 'Drive API is OFF on skill-tree-4cffd — enable Google Drive API on Skill Tree.';
     }
     if (/insufficient|scope|permission/i.test(detail)) {
-      try { sessionStorage.removeItem(DRV_TOK_KEY); } catch {}
-      return 'Missing Drive permission — tap Reconnect 5TB Drive and check the Drive box.';
+      clearLocalToken();
+      return 'Missing Drive permission — tap Reconnect Drive and check the Drive box.';
     }
-    return 'Drive 403: ' + (detail || 'Enable Google Drive API or tap Reconnect 5TB Drive.');
+    return 'Drive 403: ' + (detail || 'Enable Drive API on Skill Tree or tap Reconnect Drive.');
   }
   return prefix + ' (HTTP ' + res.status + (detail ? ': ' + detail : '') + ')';
 }
@@ -97,14 +170,20 @@ async function reconnectDriveWithScopes() {
   const res = await signInWithPopup(auth, provider);
   const cred = GoogleAuthProvider.credentialFromResult(res);
   if (!cred?.accessToken) throw new Error('Google did not return a Drive access token.');
-  try { sessionStorage.setItem(DRV_TOK_KEY, cred.accessToken); } catch {}
+  saveLocalToken(cred.accessToken);
+  await relayTokenToCloud(cred.accessToken);
   return cred.accessToken;
 }
 
-async function getDriveToken() {
-  let tok = sessionStorage.getItem(DRV_TOK_KEY) || '';
-  if (!tok) tok = await reconnectDriveWithScopes();
-  return tok;
+async function getDriveToken(allowPopup = true) {
+  let tok = readValidLocalToken();
+  if (tok) return tok;
+  tok = await pullRelayedTokenFromCloud();
+  if (tok) return tok;
+  if (!allowPopup) {
+    throw new Error('Drive session expired for VR — tap Reconnect Drive on your phone (or exit VR & tap Cache on this world).');
+  }
+  return await reconnectDriveWithScopes();
 }
 
 async function getVaultFolderId(tok) {
@@ -126,33 +205,114 @@ async function getVaultFolderId(tok) {
 
 function downscaleTexInPlace(tex, maxDim) {
   if (!tex?.image) return;
-  const w = tex.image.width || 0, h = tex.image.height || 0;
+  const oldImg = tex.image;
+  const w = oldImg.width || 0, h = oldImg.height || 0;
   if (w <= maxDim && h <= maxDim) return;
   try {
     const sc = maxDim / Math.max(w, h);
     const nw = Math.max(32, Math.round(w * sc)), nh = Math.max(32, Math.round(h * sc));
     const cv = document.createElement('canvas'); cv.width = nw; cv.height = nh;
-    cv.getContext('2d').drawImage(tex.image, 0, 0, nw, nh);
+    cv.getContext('2d').drawImage(oldImg, 0, 0, nw, nh);
     tex.image = cv;
     tex.needsUpdate = true;
+    if (typeof oldImg.close === 'function') { try { oldImg.close(); } catch {} }
   } catch {}
+}
+
+function disposeObject3DDeep(root) {
+  if (!root) return;
+  root.traverse(o => {
+    if (o.geometry) { try { o.geometry.dispose(); } catch {} }
+    if (o.material) {
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+        ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach(k => {
+          const t = m[k];
+          if (t) {
+            if (t.image && typeof t.image.close === 'function') { try { t.image.close(); } catch {} }
+            try { t.dispose(); } catch {}
+          }
+        });
+        try { m.dispose(); } catch {}
+      });
+    }
+  });
 }
 
 export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush, onRebuild, onStatus, onSound }) {
   let activeSpace = null;
   let activeGroup = null;
   let loadToken = 0;
+  let vrHudMesh = null;
+  let vrHudCanvas = null;
+  let vrHudTex = null;
 
-  function setProgressBanner(text, show = true) {
+  function ensureVrHud(parentGroup) {
+    if (!parentGroup) return null;
+    if (!vrHudCanvas) {
+      vrHudCanvas = document.createElement('canvas');
+      vrHudCanvas.width = 768; vrHudCanvas.height = 220;
+      vrHudTex = new THREE.CanvasTexture(vrHudCanvas);
+      vrHudTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    if (!vrHudMesh) {
+      vrHudMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.55, 0.44),
+        new THREE.MeshBasicMaterial({ map: vrHudTex, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthTest: false })
+      );
+      vrHudMesh.renderOrder = 999;
+      vrHudMesh.userData.noPaint = true;
+    }
+    if (vrHudMesh.parent !== parentGroup) parentGroup.add(vrHudMesh);
+    return vrHudMesh;
+  }
+
+  function drawVrHud(text, isErr = false) {
+    if (!vrHudCanvas || !vrHudTex) return;
+    const g = vrHudCanvas.getContext('2d');
+    g.fillStyle = isErr ? 'rgba(42, 6, 16, 0.95)' : 'rgba(12, 6, 22, 0.94)';
+    g.fillRect(0, 0, 768, 220);
+    g.strokeStyle = isErr ? '#f43f5e' : '#e879f9';
+    g.lineWidth = 8; g.strokeRect(6, 6, 756, 208);
+    g.fillStyle = isErr ? '#fda4af' : '#f0abfc';
+    g.font = '900 28px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(isErr ? 'HEAVY WORLD STREAM ERROR' : '5TB DRIVE • HEAVY WORLD STREAM', 384, 52);
+    g.fillStyle = '#ffffff'; g.font = 'bold 24px sans-serif';
+    const words = String(text || '').split(' ');
+    let line = '', y = 112;
+    for (const w of words) {
+      const test = line ? (line + ' ' + w) : w;
+      if (g.measureText(test).width > 700 && line) {
+        g.fillText(line, 384, y); line = w; y += 34;
+      } else line = test;
+    }
+    if (line) g.fillText(line, 384, y);
+    vrHudTex.needsUpdate = true;
+  }
+
+  function setProgressBanner(text, show = true, parentForVr = null, isErr = false) {
     const bar = document.getElementById('heavyLoadBar');
     const txt = document.getElementById('heavyLoadTxt');
     if (bar) bar.classList.toggle('hidden', !show);
     if (txt && text) txt.textContent = text;
     if (text) onStatus?.(text);
+    if (renderer?.xr?.isPresenting) {
+      if (show && parentForVr) {
+        const m = ensureVrHud(parentForVr);
+        if (m) {
+          drawVrHud(text, isErr);
+          m.position.set(0, 1.85, -0.8);
+          m.visible = true;
+        }
+      } else if (vrHudMesh) {
+        vrHudMesh.visible = false;
+      }
+    } else if (vrHudMesh) {
+      vrHudMesh.visible = false;
+    }
   }
 
   async function uploadBlobChunked(fileName, blob, onProg) {
-    const tok = await getDriveToken();
+    const tok = await getDriveToken(!renderer?.xr?.isPresenting);
     const folderId = await getVaultFolderId(tok);
     const total = blob.size;
     const mbTot = (total / 1048576).toFixed(1);
@@ -198,15 +358,21 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
       onProg?.(`Uploading ${fileName}: ${(offset / 1048576).toFixed(1)} / ${mbTot} MB (${pct}%)`);
     }
     if (!meta?.id) throw new Error('Drive upload did not return file ID.');
+    await relayTokenToCloud(tok);
     return meta.id;
   }
 
-  async function downloadBlobStreaming(fileId, label, onProg) {
-    const tok = await getDriveToken();
+  async function downloadBlobStreaming(fileId, label, onProg, allowPopup = true) {
+    let tok = await getDriveToken(allowPopup);
     onProg?.(`Connecting to 5TB Drive for ${label}...`);
-    const res = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media', {
-      headers: { Authorization: 'Bearer ' + tok }
-    });
+    const dlUrl = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media&acknowledgeAbuse=true';
+    let res = await fetch(dlUrl, { headers: { Authorization: 'Bearer ' + tok } });
+    if (res.status === 401) {
+      clearLocalToken();
+      tok = await pullRelayedTokenFromCloud();
+      if (!tok && allowPopup) tok = await reconnectDriveWithScopes();
+      if (tok) res = await fetch(dlUrl, { headers: { Authorization: 'Bearer ' + tok } });
+    }
     if (!res.ok) throw new Error(await parseDriveErr(res, 'Drive download'));
     const total = Number(res.headers.get('Content-Length') || 0);
     if (!res.body?.getReader) return await res.blob();
@@ -219,18 +385,20 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
       parts.push(value);
       got += value.byteLength;
       const now = performance.now();
-      if (now - lastUi > 220) {
+      if (now - lastUi > 240) {
         lastUi = now;
         const mb = (got / 1048576).toFixed(1);
         const pct = total > 0 ? ` (${Math.round((got / total) * 100)}%)` : '';
         onProg?.(`Streaming ${label}: ${mb}${total > 0 ? ' / ' + (total / 1048576).toFixed(1) : ''} MB${pct}`);
       }
     }
-    return new Blob(parts, { type: 'model/gltf-binary' });
+    const outBlob = new Blob(parts, { type: 'model/gltf-binary' });
+    parts.length = 0;
+    return outBlob;
   }
 
   async function listDriveVaultGlbs() {
-    const tok = await getDriveToken();
+    const tok = await getDriveToken(true);
     const q = `(name contains '.glb' or name contains '.gltf') and trashed=false`;
     const r = await fetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&pageSize=100&orderBy=modifiedTime desc&fields=files(id,name,size,modifiedTime)', {
       headers: { Authorization: 'Bearer ' + tok }
@@ -267,21 +435,106 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
     let cached = false;
     try { await saveHeavyBlob(key, file); cached = true; } catch { cached = false; }
     let fid = '';
-    const hasTok = !!(sessionStorage.getItem(DRV_TOK_KEY) || cloudVault?.hasDriveToken?.());
-    if (hasTok) {
-      try {
-        fid = await uploadBlobChunked('world_' + file.name, file, onProg);
-      } catch (e) {
-        if (!cached) throw e;
-        onProg?.('Saved locally (Drive skipped: ' + e.message + ')');
-      }
-    } else if (!cached) {
-      throw new Error('File too large for local cache alone — tap Reconnect 5TB Drive first.');
+    try {
+      fid = await uploadBlobChunked('world_' + file.name, file, onProg);
+    } catch (e) {
+      if (!cached) throw e;
+      onProg?.('Saved locally ONLY (Drive upload failed: ' + e.message + ' — tap Push to Drive in Worlds tab)');
     }
     const sp = registerHeavyWorld({ name: file.name, heavyKey: cached ? key : '', driveFileId: fid, sizeMb: mb });
     await onAutoPush?.();
     onSound?.(820, 0.12, 'triangle');
     return sp;
+  }
+
+  async function pushLocalWorldToDrive(space, onProg) {
+    if (!space) throw new Error('Missing world');
+    let blob = space.heavyKey ? await readHeavyBlob(space.heavyKey) : null;
+    if (!blob && space.dbKey) {
+      const buf = await readLegacyLoftBuf(space.dbKey);
+      if (buf) blob = new Blob([buf], { type: 'model/gltf-binary' });
+    }
+    if (!blob) throw new Error('File is not stored on this device — run Push to Drive on the phone where you uploaded it.');
+    const fid = await uploadBlobChunked('world_' + space.name.replace(/[^a-z0-9_-]+/gi, '_') + '.glb', blob, onProg);
+    space.driveFileId = fid;
+    space.isHeavy = true;
+    space.sizeMb = space.sizeMb || +(blob.size / 1048576).toFixed(1);
+    if (!space.heavyKey) {
+      const nk = 'hw_' + Date.now().toString(36);
+      try { await saveHeavyBlob(nk, blob); space.heavyKey = nk; } catch {}
+    }
+    space.dbKey = '';
+    try { graph.setSetting?.('heavySyncTs', Date.now()); } catch {}
+    await onAutoPush?.();
+    onSound?.(820, 0.12, 'triangle');
+    return fid;
+  }
+
+  async function precacheWorldOnDevice(space, onProg) {
+    if (!space) throw new Error('Missing world');
+    const key = space.heavyKey || ('hw_drv_' + String(space.driveFileId || space.id).slice(0, 12));
+    const existing = await readHeavyBlob(key);
+    if (existing) { onProg?.(`✅ ${space.name} is already cached on this device!`); return existing; }
+    if (!space.driveFileId && !space.url) throw new Error('No 5TB Drive file linked yet — tap Push to Drive on your phone first.');
+    let blob;
+    if (space.driveFileId) {
+      blob = await downloadBlobStreaming(space.driveFileId, space.name, onProg, !renderer?.xr?.isPresenting);
+    } else {
+      onProg?.(`Downloading ${space.name}...`);
+      const r = await fetch(space.url);
+      if (!r.ok) throw new Error('URL HTTP ' + r.status);
+      blob = await r.blob();
+    }
+    onProg?.(`Saving ${space.name} (${(blob.size / 1048576).toFixed(1)} MB) to device cache...`);
+    await saveHeavyBlob(key, blob);
+    space.heavyKey = key;
+    space.isHeavy = true;
+    space.sizeMb = space.sizeMb || +(blob.size / 1048576).toFixed(1);
+    space.dbKey = '';
+    try { graph.setSetting?.('heavySyncTs', Date.now()); } catch {}
+    onSound?.(840, 0.1, 'triangle');
+    onProg?.(`✅ Cached ${space.name} on this device — ready for instant VR!`);
+    return blob;
+  }
+
+  async function hasLocalCache(space) {
+    if (!space) return false;
+    if (space.heavyKey && await readHeavyBlob(space.heavyKey)) return true;
+    if (space.dbKey && await readLegacyLoftBuf(space.dbKey)) return true;
+    return false;
+  }
+
+  async function syncRemoteHeavyWorlds(silent = true) {
+    try {
+      const app = getApps()[0];
+      if (!app) return 0;
+      const u = getAuth(app).currentUser;
+      if (!u) return 0;
+      await pullRelayedTokenFromCloud();
+      const snap = await getDoc(doc(getFirestore(app), 'users', u.uid, 'tardis', 'main'));
+      if (!snap.exists() || !snap.data()?.stateJson) return 0;
+      const remoteState = JSON.parse(snap.data().stateJson);
+      const remoteSpaces = (remoteState?.spaces || []).filter(s => s.type === 'glb_world' || s.isHeavy);
+      const localSpaces = graph.getSpaces();
+      let addedOrUpdated = 0;
+      for (const rs of remoteSpaces) {
+        const match = localSpaces.find(ls => ls.id === rs.id || (rs.driveFileId && ls.driveFileId === rs.driveFileId));
+        if (!match) {
+          localSpaces.push({ ...rs });
+          addedOrUpdated++;
+        } else {
+          if (rs.driveFileId && !match.driveFileId) { match.driveFileId = rs.driveFileId; addedOrUpdated++; }
+          if (rs.isHeavy && !match.isHeavy) { match.isHeavy = true; match.dbKey = ''; addedOrUpdated++; }
+          if (rs.heavyKey && !match.heavyKey) match.heavyKey = rs.heavyKey;
+          if (rs.sizeMb && !match.sizeMb) match.sizeMb = rs.sizeMb;
+        }
+      }
+      if (addedOrUpdated > 0) {
+        try { graph.setSetting?.('heavySyncTs', Date.now()); } catch {}
+        if (!silent) onStatus?.(`☁️ Synced ${addedOrUpdated} world(s) from Cloud Vault!`);
+      }
+      return addedOrUpdated;
+    } catch { return 0; }
   }
 
   async function linkDriveWorld(driveFile) {
@@ -325,43 +578,63 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
   }
 
   async function mountForSpace(space, editsGroup, env) {
-    activeSpace = null; activeGroup = null;
+    if (activeGroup) { disposeObject3DDeep(activeGroup); activeGroup = null; }
+    activeSpace = null;
     const myTok = ++loadToken;
     if (!space?.isHeavy) { setProgressBanner('', false); return; }
     if (env?.bounds) env.bounds.maxR = 360;
     if (env) env.isFreeRoamSpace = true;
+    const inVR = !!renderer?.xr?.isPresenting;
     const mbTag = space.sizeMb ? ` (${space.sizeMb} MB)` : '';
-    setProgressBanner(`🌍 Loading ${space.name}${mbTag}...`, true);
+    setProgressBanner(`Loading ${space.name}${mbTag}...`, true, editsGroup, false);
     try {
-      let blob = space.heavyKey ? await readHeavyBlob(space.heavyKey) : null;
+      const cacheKey = space.heavyKey || ('hw_drv_' + String(space.driveFileId || space.id).slice(0, 12));
+      let blob = await readHeavyBlob(cacheKey);
+      if (!blob && space.dbKey) {
+        const legacyBuf = await readLegacyLoftBuf(space.dbKey);
+        if (legacyBuf) blob = new Blob([legacyBuf], { type: 'model/gltf-binary' });
+      }
       if (!blob && space.driveFileId) {
-        blob = await downloadBlobStreaming(space.driveFileId, space.name, m => { if (myTok === loadToken) setProgressBanner(m, true); });
-        if (blob && space.heavyKey) { try { await saveHeavyBlob(space.heavyKey, blob); } catch {} }
+        blob = await downloadBlobStreaming(
+          space.driveFileId,
+          space.name,
+          m => { if (myTok === loadToken) setProgressBanner(m, true, editsGroup, false); },
+          !inVR
+        );
+        try { await saveHeavyBlob(cacheKey, blob); space.heavyKey = cacheKey; } catch {}
       }
       if (!blob && space.url) {
-        setProgressBanner(`Streaming ${space.name} from URL...`, true);
+        setProgressBanner(`Streaming ${space.name} from URL...`, true, editsGroup, false);
         const r = await fetch(space.url);
         if (!r.ok) throw new Error('URL HTTP ' + r.status);
         blob = await r.blob();
       }
-      if (!blob) throw new Error('World not cached — tap Reconnect 5TB Drive to stream it.');
+      if (!blob) {
+        throw new Error(space.driveFileId
+          ? 'Not cached on Quest yet — tap Reconnect Drive on phone, or exit VR > Worlds > Cache.'
+          : 'This world is phone-only (not in 5TB Drive) — open Worlds on your phone & tap Push to Drive.');
+      }
       if (myTok !== loadToken) return;
 
-      setProgressBanner(`⚙️ Parsing 3D geometry (${(blob.size / 1048576).toFixed(1)} MB)...`, true);
+      const sizeMb = +(blob.size / 1048576).toFixed(1);
+      setProgressBanner(`Parsing ${space.name} (${sizeMb} MB) for ${inVR ? 'Quest 3 VR' : '2D'}...`, true, editsGroup, false);
       const loader = await getHeavyLoader();
       const blobUrl = URL.createObjectURL(blob);
+      blob = null;
       let gltf;
       try {
         gltf = await new Promise((res, rej) => loader.load(blobUrl, res, undefined, rej));
       } finally {
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
       }
-      if (myTok !== loadToken) return;
+      if (myTok !== loadToken) { disposeObject3DDeep(gltf?.scene); return; }
 
       const root = gltf.scene || gltf.scenes?.[0];
-      if (!root) throw new Error('GLB contained no scene.');
+      if (!root) throw new Error('GLB contained no 3D scene.');
 
-      const maxTex = renderer?.xr?.isPresenting ? 1024 : 2048;
+      // Aggressive Quest 3 VRAM protection: close old ImageBitmaps & strip secondary PBR maps on >120MB worlds
+      const maxTex = inVR ? (sizeMb > 80 ? 512 : 1024) : 2048;
+      const stripExtraMaps = inVR && sizeMb > 120;
       const seenTex = new Set();
       let floorAdded = 0;
       root.traverse(o => {
@@ -369,10 +642,20 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
         o.frustumCulled = true;
         if (o.material) {
           (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+            if (stripExtraMaps) {
+              ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => {
+                if (m[k]) {
+                  if (m[k].image?.close) { try { m[k].image.close(); } catch {} }
+                  try { m[k].dispose(); } catch {}
+                  m[k] = null;
+                }
+              });
+            }
             ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach(k => {
               const t = m[k];
               if (t && !seenTex.has(t)) { seenTex.add(t); downscaleTexInPlace(t, maxTex); }
             });
+            m.needsUpdate = true;
           });
         }
       });
@@ -402,17 +685,31 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
       applySpaceTransform(space, inner);
       editsGroup.add(inner);
       activeSpace = space; activeGroup = inner;
-      setProgressBanner('', false);
+      setProgressBanner('', false, editsGroup, false);
       onSound?.(780, 0.1, 'triangle');
       onStatus?.(`🌍 ${space.name} Ready (${Math.round(size.x * autoSc)}m × ${Math.round(size.z * autoSc)}m)!`);
     } catch (e) {
-      setProgressBanner('❌ ' + (e.message || 'Heavy world load failed'), true);
-      setTimeout(() => setProgressBanner('', false), 8000);
+      setProgressBanner('❌ ' + (e.message || 'Heavy world load failed'), true, editsGroup, true);
+      setTimeout(() => { if (myTok === loadToken) setProgressBanner('', false, editsGroup, false); }, 12000);
     }
   }
 
+  // Auto-sync relayed Drive token & remote worlds whenever Firebase restores user auth (Phone & Quest 3)
+  try {
+    const fbApp = getApps()[0];
+    if (fbApp) {
+      onAuthStateChanged(getAuth(fbApp), async (u) => {
+        if (!u) return;
+        const localTok = sessionStorage.getItem(DRV_TOK_KEY) || '';
+        if (localTok) await relayTokenToCloud(localTok);
+        await syncRemoteHeavyWorlds(true);
+      });
+    }
+  } catch {}
+
   return {
-    reconnectDriveWithScopes, funnelHeavyWorldFile, listDriveVaultGlbs, linkDriveWorld, registerHeavyWorld,
+    reconnectDriveWithScopes, funnelHeavyWorldFile, pushLocalWorldToDrive, precacheWorldOnDevice,
+    hasLocalCache, syncRemoteHeavyWorlds, listDriveVaultGlbs, linkDriveWorld, registerHeavyWorld,
     mountForSpace, adjustScale, adjustHeight,
     isHeavyActive: () => !!activeSpace
   };
