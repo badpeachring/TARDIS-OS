@@ -668,8 +668,12 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, camera = n
 
       const maxColorDim = colorMaps.size <= 6 ? 2048 : (colorMaps.size <= 16 ? 1024 : (inVR ? 768 : 1024));
       const maxSecDim = inVR ? 512 : 1024;
-      colorMaps.forEach(t => downscaleTexInPlace(t, maxColorDim));
-      secMaps.forEach(t => downscaleTexInPlace(t, maxSecDim));
+      const tuneTex = (t, dim) => {
+        downscaleTexInPlace(t, dim);
+        if (inVR) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; }
+      };
+      colorMaps.forEach(t => tuneTex(t, maxColorDim));
+      secMaps.forEach(t => tuneTex(t, maxSecDim));
 
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root);
@@ -706,27 +710,34 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, camera = n
         root.position.set(-center.x * autoSc, -center.y * autoSc, -center.z * autoSc);
       } else {
         root.position.set(-center.x * autoSc, -box.min.y * autoSc, -center.z * autoSc);
-        // Raycast downward at spawn center (0, z=1.6) so you stand ON the mountain terrain surface
+        // One-time exact terrain height probe at spawn (0, z=1.6), then switch all meshes to O(1) fastRaycast
         root.updateMatrixWorld(true);
         const rc = new THREE.Raycaster(new THREE.Vector3(0, size.y * autoSc + 60, 1.6), new THREE.Vector3(0, -1, 0));
+        rc._exactTerrain = true;
         const hits = rc.intersectObject(root, true);
         if (hits.length) {
           root.position.y -= hits[0].point.y;
         }
       }
+      root.traverse(o => { if (o.isMesh) o.userData.fastRaycast = true; });
       inner.add(root);
 
-      let floorAdded = 0;
-      inner.updateMatrixWorld(true);
-      root.traverse(o => {
-        if (!o.isMesh || floorAdded >= 24 || !env?.floorMeshes || isSphericalDome) return;
-        const b = new THREE.Box3().setFromObject(o);
-        const s = b.getSize(new THREE.Vector3());
-        if (s.x * s.z > 9 && s.y < 140) { env.floorMeshes.push(o); floorAdded++; }
-      });
+      // Use a single 2-triangle invisible proxy floor for per-frame walking/gravity (zero CPU freeze)
+      if (env?.floorMeshes && !isSphericalDome) {
+        const proxyFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(800, 800),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        proxyFloor.rotation.x = -Math.PI / 2;
+        proxyFloor.position.y = -0.04;
+        proxyFloor.userData.noPaint = true;
+        inner.add(proxyFloor);
+        env.floorMeshes.push(proxyFloor);
+      }
 
       applySpaceTransform(space, inner);
       editsGroup.add(inner);
+      try { if (renderer && editsGroup?.parent && camera) renderer.compile(editsGroup.parent, camera); } catch {}
       activeSpace = space; activeGroup = inner;
       setProgressBanner('', false, editsGroup, false);
       onSound?.(780, 0.1, 'triangle');

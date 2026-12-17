@@ -20,8 +20,9 @@ import { createScarletCore } from './scarlet-core.js?v=87';
 import { createScarletStudio } from './scarlet-studio.js?v=86';
 import { createScarletArchitect } from './scarlet-architect.js?v=78';
 import { createScarletTerminal } from './scarlet-terminal.js?v=86';
-import { createHeavyWorldLoader } from './heavy-world.js?v=92';
+import { createHeavyWorldLoader } from './heavy-world.js?v=93';
 import { createOneRingHub } from './one-ring.js?v=92';
+import { installVrPerfGuard } from './vr-perf-guard.js?v=93';
 import { createPhoneControls } from './phone-controls.js?v=89';
 import { createZeroGSystem } from './zero-g.js?v=71';
 import { recordSecretFound } from './sector-core.js?v=71';
@@ -50,7 +51,7 @@ const controls2d = new OrbitControls(camera, renderer.domElement); controls2d.ta
 const roomGroup = new THREE.Group(), worldModelGroup = new THREE.Group(), editsGroup = new THREE.Group(), portalsGroup = new THREE.Group(), measureGroup = new THREE.Group();
 scene.add(roomGroup, worldModelGroup, editsGroup, portalsGroup, measureGroup);
 
-let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, pendingOpenFunnel = false, pendingOpenScarlet = false, bpAssembler = null, funnelHub = null, scarletMaterials = null, scarletTerrain = null, scarletStudio = null, scarletArchitect = null, scarletCore = null, scarletTerminal = null, heavyWorld = null, oneRingHub = null, phoneControls = null;
+let env = null, savedBgHex = 0x0b0806, savedFog = null, warpTimer = 0, pendingWarpDest = null, pendingAppLaunch = null, pendingOpenWh = false, pendingOpenAtlas = false, pendingOpenBp = false, pendingOpenFunnel = false, pendingOpenScarlet = false, bpAssembler = null, funnelHub = null, scarletMaterials = null, scarletTerrain = null, scarletStudio = null, scarletArchitect = null, scarletCore = null, scarletTerminal = null, heavyWorld = null, oneRingHub = null, phoneControls = null, vrPerfGuard = null;
 let spawnedBoards = [], webhookButtons = [], animatedProps = [], activePortals = [], measureStartPt = null, liveSketchPts = null, liveSketchLine = null, sketchCtrl = null, portalCooldownUntil = 0;
 let currentDockUrl = 'https://badpeachring.github.io/App-Forge/', lastHandClick = 0, selectedItem = null, selectBox = null, phoneMode = false, phoneShrunk = false, atlasCat = 'all';
 
@@ -703,6 +704,7 @@ try {
   const _skh = (typeof skeletonHands !== 'undefined' ? skeletonHands : null);
   oneRingHub = createOneRingHub({ graph: G, scene: _scn, camera, renderer, playerRig, zeroG: _zg, skeletonHands: _skh, cloudVault, readAssetBuffer, saveAssetBuffer, heavyWorld, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction: handleAction, onEnterPhone2D: () => setPhoneMode(true), onSound: playTone, onStatus: setStatus });
   phoneControls = createPhoneControls({ camera, renderer, controls2d, getEnv: () => env });
+  vrPerfGuard = installVrPerfGuard({ scene: _scn, camera, renderer });
 } catch (err) { console.error('Scarlet/Ring boot err:', err); setStatus('Init warn: ' + (err?.message || err)); }
 loadSpace(G.getState().currentSpaceId); G.fetchMyApps().then(() => { renderOfficeDockLists(); tabletSys.redrawAll(); });
 setInterval(() => tabletSys.tickTimer(), 1000);
@@ -713,7 +715,7 @@ renderer.setAnimationLoop((now, frame) => {
     if (now - lastFps > 1500) { tabletSys.ui.fps = Math.round((frames * 1000) / (now - lastFps)); frames = 0; lastFps = now; tabletSys.ui.scanSummary = roomScanner.getSummary(); if ((renderer.xr.isPresenting || phoneMode) && (tabletSys.ui.visible || tabletSys.wallGroup.visible)) tabletSys.redrawAll(); }
     if (frame) roomScanner.update(frame, renderer.xr.getReferenceSpace());
     camera.getWorldPosition(headW);
-    holoLab.update(now, dt); bpAssembler?.update(now, dt); scarletCore?.update(now, dt); scarletTerminal?.update(now, dt); oneRingHub?.update(now, dt); phoneControls?.update(dt); animatedProps.forEach(fn => fn(now, dt)); activePortals.forEach(pm => { pm.vortex.rotation.z -= dt * 2.2; });
+    holoLab.update(now, dt); bpAssembler?.update(now, dt); scarletCore?.update(now, dt); scarletTerminal?.update(now, dt); oneRingHub?.update(now, dt); phoneControls?.update(dt); vrPerfGuard?.update(now); animatedProps.forEach(fn => fn(now, dt)); activePortals.forEach(pm => { pm.vortex.rotation.z -= dt * 2.2; });
     if (selectBox && selectedItem?.root) selectBox.update();
     let warpPower = 0; if (warpTimer > 0) { warpTimer -= dt; warpPower = Math.sin(Math.max(0, warpTimer / 3.1) * Math.PI); if (warpTimer <= 0 && pendingWarpDest) { const d = pendingWarpDest; pendingWarpDest = null; loadSpace(d, false); } }
     if (!tabletSys.ui.passthrough) env?.update(now, dt, warpPower, headW);
