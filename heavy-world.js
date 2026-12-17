@@ -181,7 +181,7 @@ async function getDriveToken(allowPopup = true) {
   tok = await pullRelayedTokenFromCloud();
   if (tok) return tok;
   if (!allowPopup) {
-    throw new Error('Drive session expired for VR — tap Reconnect Drive on your phone (or exit VR & tap Cache on this world).');
+    throw new Error('Drive session expired for VR — tap Reconnect Drive on your phone (or exit VR > Worlds > Cache).');
   }
   return await reconnectDriveWithScopes();
 }
@@ -238,7 +238,7 @@ function disposeObject3DDeep(root) {
   });
 }
 
-export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush, onRebuild, onStatus, onSound }) {
+export function createHeavyWorldLoader({ graph, cloudVault, renderer, camera = null, onAutoPush, onRebuild, onStatus, onSound }) {
   let activeSpace = null;
   let activeGroup = null;
   let loadToken = 0;
@@ -253,6 +253,7 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
       vrHudCanvas.width = 768; vrHudCanvas.height = 220;
       vrHudTex = new THREE.CanvasTexture(vrHudCanvas);
       vrHudTex.colorSpace = THREE.SRGBColorSpace;
+      vrHudTex.generateMipmaps = false;
     }
     if (!vrHudMesh) {
       vrHudMesh = new THREE.Mesh(
@@ -317,7 +318,6 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
     const total = blob.size;
     const mbTot = (total / 1048576).toFixed(1);
     onProg?.(`Initializing ${mbTot} MB upload to 5TB Drive...`);
-
     const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
       method: 'POST',
       headers: {
@@ -331,7 +331,6 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
     if (!initRes.ok) throw new Error(await parseDriveErr(initRes, 'Drive upload init'));
     const uploadUrl = initRes.headers.get('Location');
     if (!uploadUrl) throw new Error('Missing Drive resumable URL.');
-
     let offset = 0;
     let meta = null;
     while (offset < total) {
@@ -406,10 +405,7 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
     if (!r.ok) throw new Error(await parseDriveErr(r, 'Drive scan'));
     const d = await r.json();
     return (d.files || []).filter(f => /\.(glb|gltf)$/i.test(f.name)).map(f => ({
-      id: f.id,
-      name: f.name,
-      sizeBytes: Number(f.size || 0),
-      sizeMb: +(Number(f.size || 0) / 1048576).toFixed(1)
+      id: f.id, name: f.name, sizeBytes: Number(f.size || 0), sizeMb: +(Number(f.size || 0) / 1048576).toFixed(1)
     }));
   }
 
@@ -559,8 +555,8 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
 
   function adjustScale(mult) {
     if (!activeSpace || !activeGroup) return onStatus?.('Enter a Heavy World first to scale it.');
-    if (mult === 0) activeSpace.worldScale = 1;
-    else activeSpace.worldScale = Math.max(0.05, Math.min(20, +(Number(activeSpace.worldScale || 1) * mult).toFixed(3)));
+    if (mult === 0) { activeSpace.worldScale = 1; activeSpace.yOffset = 0; }
+    else activeSpace.worldScale = Math.max(0.05, Math.min(25, +(Number(activeSpace.worldScale || 1) * mult).toFixed(3)));
     applySpaceTransform(activeSpace, activeGroup);
     try { graph.setSetting?.('heavySyncTs', Date.now()); } catch {}
     onAutoPush?.();
@@ -577,13 +573,34 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
     onStatus?.(`🌍 World Elevation: ${activeSpace.yOffset}m`);
   }
 
+  function openUpSkyBackdrop(editsGroup) {
+    const scn = editsGroup?.parent;
+    if (!scn) return;
+    // Remove/expand any cramped 56m sealDome and murky fog so mountains render cleanly to the horizon
+    scn.fog = null;
+    if (!scn.background) scn.background = new THREE.Color(0x6fa8dc);
+    else scn.background.setHex(0x6fa8dc);
+    scn.traverse(o => {
+      if (o.isMesh && o.geometry?.type === 'SphereGeometry' && o.material?.side === THREE.BackSide) {
+        const r = o.geometry.parameters?.radius || 0;
+        if (r > 0 && r < 250) o.visible = false;
+      }
+    });
+    if (camera && camera.far < 2400) {
+      camera.far = 2500;
+      camera.updateProjectionMatrix();
+    }
+  }
+
   async function mountForSpace(space, editsGroup, env) {
     if (activeGroup) { disposeObject3DDeep(activeGroup); activeGroup = null; }
     activeSpace = null;
     const myTok = ++loadToken;
     if (!space?.isHeavy) { setProgressBanner('', false); return; }
-    if (env?.bounds) env.bounds.maxR = 360;
+    if (env?.bounds) env.bounds.maxR = 650;
     if (env) env.isFreeRoamSpace = true;
+    openUpSkyBackdrop(editsGroup);
+
     const inVR = !!renderer?.xr?.isPresenting;
     const mbTag = space.sizeMb ? ` (${space.sizeMb} MB)` : '';
     setProgressBanner(`Loading ${space.name}${mbTag}...`, true, editsGroup, false);
@@ -632,54 +649,80 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
       const root = gltf.scene || gltf.scenes?.[0];
       if (!root) throw new Error('GLB contained no 3D scene.');
 
-      // Aggressive Quest 3 VRAM protection: close old ImageBitmaps & strip secondary PBR maps on >120MB worlds
-      const maxTex = inVR ? (sizeMb > 80 ? 512 : 1024) : 2048;
-      const stripExtraMaps = inVR && sizeMb > 120;
-      const seenTex = new Set();
-      let floorAdded = 0;
+      // Inspect mesh count & texture count FIRST so terrain/mountain color maps stay crisp (2048px!)
+      let meshCount = 0;
+      const colorMaps = new Set();
+      const secMaps = new Set();
       root.traverse(o => {
         if (!o.isMesh) return;
+        meshCount++;
         o.frustumCulled = true;
         if (o.material) {
           (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
-            if (stripExtraMaps) {
-              ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => {
-                if (m[k]) {
-                  if (m[k].image?.close) { try { m[k].image.close(); } catch {} }
-                  try { m[k].dispose(); } catch {}
-                  m[k] = null;
-                }
-              });
-            }
-            ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach(k => {
-              const t = m[k];
-              if (t && !seenTex.has(t)) { seenTex.add(t); downscaleTexInPlace(t, maxTex); }
-            });
-            m.needsUpdate = true;
+            if (m.map) colorMaps.add(m.map);
+            if (m.emissiveMap) colorMaps.add(m.emissiveMap);
+            ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (m[k]) secMaps.add(m[k]); });
           });
         }
       });
+
+      const maxColorDim = colorMaps.size <= 6 ? 2048 : (colorMaps.size <= 16 ? 1024 : (inVR ? 768 : 1024));
+      const maxSecDim = inVR ? 512 : 1024;
+      colorMaps.forEach(t => downscaleTexInPlace(t, maxColorDim));
+      secMaps.forEach(t => downscaleTexInPlace(t, maxSecDim));
 
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
-      const maxSpan = Math.max(size.x, size.y, size.z);
+      const maxSpan = Math.max(0.001, size.x, size.y, size.z);
+      const minDim = Math.min(size.x, size.y, size.z);
+      const isSphericalDome = (minDim / maxSpan > 0.72) && meshCount <= 6;
+
       let autoSc = 1;
-      if (maxSpan > 480) autoSc = 140 / maxSpan;
-      else if (maxSpan > 0.001 && maxSpan < 4) autoSc = 18 / maxSpan;
+      if (isSphericalDome) {
+        autoSc = 180 / maxSpan;
+      } else if (maxSpan < 45) {
+        autoSc = 120 / maxSpan;
+      } else if (maxSpan > 900) {
+        autoSc = 360 / maxSpan;
+      }
+
+      // Ensure spherical sky/VR domes render cleanly from inside with bright un-darkened colors
+      if (isSphericalDome) {
+        root.traverse(o => {
+          if (!o.isMesh || !o.material) return;
+          (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+            m.side = THREE.DoubleSide;
+            if (typeof m.metalness === 'number' && m.metalness > 0.4) m.metalness = 0.05;
+            m.needsUpdate = true;
+          });
+        });
+      }
 
       const inner = new THREE.Group();
       root.scale.multiplyScalar(autoSc);
-      root.position.set(-center.x * autoSc, -box.min.y * autoSc, -center.z * autoSc);
+      if (isSphericalDome) {
+        root.position.set(-center.x * autoSc, -center.y * autoSc, -center.z * autoSc);
+      } else {
+        root.position.set(-center.x * autoSc, -box.min.y * autoSc, -center.z * autoSc);
+        // Raycast downward at spawn center (0, z=1.6) so you stand ON the mountain terrain surface
+        root.updateMatrixWorld(true);
+        const rc = new THREE.Raycaster(new THREE.Vector3(0, size.y * autoSc + 60, 1.6), new THREE.Vector3(0, -1, 0));
+        const hits = rc.intersectObject(root, true);
+        if (hits.length) {
+          root.position.y -= hits[0].point.y;
+        }
+      }
       inner.add(root);
 
+      let floorAdded = 0;
       inner.updateMatrixWorld(true);
       root.traverse(o => {
-        if (!o.isMesh || floorAdded >= 24 || !env?.floorMeshes) return;
+        if (!o.isMesh || floorAdded >= 24 || !env?.floorMeshes || isSphericalDome) return;
         const b = new THREE.Box3().setFromObject(o);
         const s = b.getSize(new THREE.Vector3());
-        if (s.x * s.z > 9 && s.y < 12) { env.floorMeshes.push(o); floorAdded++; }
+        if (s.x * s.z > 9 && s.y < 140) { env.floorMeshes.push(o); floorAdded++; }
       });
 
       applySpaceTransform(space, inner);
@@ -687,14 +730,14 @@ export function createHeavyWorldLoader({ graph, cloudVault, renderer, onAutoPush
       activeSpace = space; activeGroup = inner;
       setProgressBanner('', false, editsGroup, false);
       onSound?.(780, 0.1, 'triangle');
-      onStatus?.(`🌍 ${space.name} Ready (${Math.round(size.x * autoSc)}m × ${Math.round(size.z * autoSc)}m)!`);
+      const wM = Math.round(size.x * autoSc), dM = Math.round(size.z * autoSc);
+      onStatus?.(`🌍 ${space.name} Ready (${wM}m × ${dM}m • ${maxColorDim}px tex)!`);
     } catch (e) {
       setProgressBanner('❌ ' + (e.message || 'Heavy world load failed'), true, editsGroup, true);
       setTimeout(() => { if (myTok === loadToken) setProgressBanner('', false, editsGroup, false); }, 12000);
     }
   }
 
-  // Auto-sync relayed Drive token & remote worlds whenever Firebase restores user auth (Phone & Quest 3)
   try {
     const fbApp = getApps()[0];
     if (fbApp) {

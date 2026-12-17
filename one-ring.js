@@ -87,48 +87,6 @@ function makeRingRuneTex() {
   return t;
 }
 
-function makeTileTex(title, sub, accent, bg = '#0a0712') {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 360;
-  const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, 512, 360);
-  g.fillStyle = 'rgba(255,255,255,0.03)';
-  for (let y = 0; y < 360; y += 12) g.fillRect(0, y, 512, 2);
-  g.strokeStyle = accent; g.lineWidth = 12; g.strokeRect(10, 10, 492, 340);
-  g.fillStyle = accent; g.fillRect(10, 10, 492, 22);
-  g.fillStyle = '#ffffff'; g.font = '900 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(String(title || '').slice(0, 15), 256, sub ? 158 : 186);
-  if (sub) {
-    g.fillStyle = accent; g.font = 'bold 26px monospace';
-    g.fillText(String(sub).slice(0, 22), 256, 236);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
-function makeNavTex(label, accent, bg = '#120a19') {
-  const c = document.createElement('canvas'); c.width = 320; c.height = 160;
-  const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, 320, 160);
-  g.strokeStyle = accent; g.lineWidth = 10; g.strokeRect(6, 6, 308, 148);
-  g.fillStyle = '#ffffff'; g.font = '900 42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(String(label || ''), 160, 82);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
-function makeHeaderTex(title, sub) {
-  const c = document.createElement('canvas'); c.width = 768; c.height = 160;
-  const g = c.getContext('2d');
-  g.fillStyle = '#09060f'; g.fillRect(0, 0, 768, 160);
-  g.strokeStyle = '#f59e0b'; g.lineWidth = 8; g.strokeRect(4, 4, 760, 152);
-  g.fillStyle = '#fde047'; g.font = '900 42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(String(title || '').slice(0, 22), 384, 62);
-  g.fillStyle = '#94a3b8'; g.font = 'bold 24px monospace';
-  g.fillText(String(sub || '').slice(0, 30), 384, 118);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
 function tagOneRingTree(obj) {
   obj.traverse(o => { o.userData.isOneRingUI = true; o.userData.noPaint = true; });
 }
@@ -137,7 +95,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   const $ = id => document.getElementById(id);
   let hubOpen = false;
   let hubPage = 'root';
-  let attachMode = 'arm'; // 'arm' (locked to left forearm) | 'pin' (floating in room)
+  let attachMode = 'arm'; // 'arm' | 'pin'
   let hubNeedsSnap = true;
   let travelPage = 0;
   let prefabPage = 0;
@@ -151,10 +109,10 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   let customRingMats = [];
   let customRingName = '';
   let ringLoading = false;
-  let lastLoadAttemptMs = 0;
-  let lastPurgeMs = 0;
+  let wasPresenting = false;
+  let hoveredId = '';
 
-  // === 0. PURGE ALL LEGACY WRIST / FOREARM BUTTONS (RING-ONLY VR HANDS) ===
+  // === 0. ONE-SHOT LEGACY ARM BUTTON CLEANUP (NEVER RUNS PER-FRAME) ===
   function neutralizeMesh(m) {
     if (!m || m.userData?.isOneRingUI) return;
     m.visible = false;
@@ -178,7 +136,6 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
         }
       });
     }
-
     const roots = [];
     if (skeletonHands?.group?.isObject3D) roots.push(skeletonHands.group);
     if (renderer?.xr) {
@@ -190,21 +147,13 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     roots.forEach(root => {
       root.traverse(o => {
         if (!o.isMesh || o.userData?.isOneRingUI) return;
-        const hasCanvasTex = !!(o.material && !Array.isArray(o.material) && o.material.map?.isCanvasTexture);
         const isBtn = !!(o.userData?.isButton || typeof o.userData?.onActivate === 'function' || o.userData?.armBtn);
-        if (!isBtn && !hasCanvasTex) return;
-        // Check size so we never touch full-size room panels or weapons
-        o.geometry?.computeBoundingSphere?.();
-        const rad = o.geometry?.boundingSphere?.radius || 0;
-        if (rad > 0.22) return;
+        if (!isBtn) return;
         neutralizeMesh(o);
         const p = o.parent;
-        if (p && p !== root && p !== scene && p !== playerRig && !p.userData?.isOneRingUI && p.children.length <= 10) {
+        if (p && p !== root && p !== scene && p !== playerRig && !p.userData?.isOneRingUI && p.children.length <= 8) {
           const hasJoints = p.children.some(ch => ch.joints || /joint|finger|bone/i.test(ch.name || ''));
-          if (!hasJoints) {
-            p.visible = false;
-            p.traverse(ch => { if (ch.isMesh && !ch.userData?.isOneRingUI) { ch.visible = false; if (ch.userData) { ch.userData.isButton = false; ch.userData.onActivate = null; } } });
-          }
+          if (!hasJoints) { p.visible = false; }
         }
       });
     });
@@ -227,7 +176,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   tagOneRingTree(ringGroup);
 
   const ringHitMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.044, 10, 10),
+    new THREE.SphereGeometry(0.042, 8, 8),
     new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
   );
   ringHitMesh.position.set(0, -500, 0);
@@ -336,7 +285,6 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   async function loadCustomRingModel(force = false) {
     if (ringLoading || (customRingRoot && !force)) return !!customRingRoot;
     ringLoading = true;
-    lastLoadAttemptMs = performance.now();
     try {
       const candidates = await findRingCandidates();
       for (const c of candidates) {
@@ -372,90 +320,69 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     return false;
   }
 
-  // === 2. LEFT-ARM HOLOGRAPHIC MASTER TABLET (42cm x 29cm, DIRECT FINGERTIP TOUCH) ===
-  const HUB_W = 0.42;
-  const HUB_H = 0.29;
+  // === 2. ZERO-FREEZE SINGLE-CANVAS LEFT-ARM HOLOGRAPHIC TABLET (32cm x 22cm) ===
+  const HUB_W = 0.32;
+  const HUB_H = 0.22;
+  const CW = 1024;
+  const CH = 704;
+
+  const hubCanvas = document.createElement('canvas');
+  hubCanvas.width = CW;
+  hubCanvas.height = CH;
+  const hCtx = hubCanvas.getContext('2d');
+  const hubTex = new THREE.CanvasTexture(hubCanvas);
+  hubTex.colorSpace = THREE.SRGBColorSpace;
+  hubTex.generateMipmaps = false;
+  hubTex.minFilter = THREE.LinearFilter;
+  hubTex.magFilter = THREE.LinearFilter;
+
   const hubGroup = new THREE.Group();
   hubGroup.visible = false;
   hubGroup.position.set(0, -500, 0);
   if (scene) scene.add(hubGroup);
 
-  const hubBg = new THREE.Mesh(
+  const hubScreen = new THREE.Mesh(
     new THREE.PlaneGeometry(HUB_W, HUB_H),
-    new THREE.MeshBasicMaterial({ color: 0x06040c, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: hubTex, transparent: true, opacity: 0.94, side: THREE.DoubleSide })
   );
-  hubBg.position.z = -0.006; hubGroup.add(hubBg);
+  hubScreen.renderOrder = 20;
+  hubGroup.add(hubScreen);
 
-  const hubBorder = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(HUB_W + 0.006, HUB_H + 0.006, 0.004)),
-    new THREE.LineBasicMaterial({ color: 0xf59e0b })
-  );
-  hubBorder.position.z = -0.004; hubGroup.add(hubBorder);
-
-  // Subtle golden hologram projector rays from One Ring to tablet corners
-  const projPosArr = new Float32Array(24);
-  const projGeo = new THREE.BufferGeometry();
-  projGeo.setAttribute('position', new THREE.BufferAttribute(projPosArr, 3));
-  const projLines = new THREE.LineSegments(
-    projGeo,
-    new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.34 })
-  );
-  projLines.visible = false;
-  projLines.frustumCulled = false;
-  projLines.userData.isOneRingUI = true;
-  if (scene) scene.add(projLines);
-
-  // Live fingertip touch depth cursor on the forearm glass
-  const touchCursorMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
-  const touchCursor = new THREE.Mesh(new THREE.RingGeometry(0.005, 0.011, 20), touchCursorMat);
-  touchCursor.position.set(0, 0, 0.012);
+  const touchCursorMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+  const touchCursor = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.009, 18), touchCursorMat);
+  touchCursor.position.set(0, 0, 0.008);
+  touchCursor.renderOrder = 22;
   touchCursor.visible = false;
   hubGroup.add(touchCursor);
 
-  const headerMat = new THREE.MeshBasicMaterial({ map: makeHeaderTex('ONE RING • HOLO', 'TAP ANY TILE'), side: THREE.DoubleSide });
-  const headerMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.172, 0.042), headerMat);
-  headerMesh.position.set(-0.032, 0.112, 0.002); hubGroup.add(headerMesh);
-
+  // Shared invisible laser hitbox pool for controller/ray clicks (zero texture overhead)
+  const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide });
   const vrButtons = [ringHitMesh];
-  const touchTargets = []; // { mesh, x, y, w, h, getAction } for physical fingertip pokes
+  const laserHits = [];
+  let activeRegions = []; // { id, x, y, w, h, fn } in canvas pixel space
 
-  function makeNavBtn(x, w, label, col, fn) {
-    const mat = new THREE.MeshBasicMaterial({ map: makeNavTex(label, col), side: THREE.DoubleSide });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.042), mat);
-    m.position.set(x, 0.112, 0.004);
-    const run = () => { if (!hubOpen) return; onSound?.(640, 0.05, 'triangle'); fn(); };
-    m.userData = { isButton: true, noPaint: true, isOneRingUI: true, onActivate: run };
-    hubGroup.add(m); vrButtons.push(m);
-    touchTargets.push({ mesh: m, x, y: 0.112, w, h: 0.042, baseZ: 0.004, getAction: () => run });
-    return { mesh: m, mat };
+  function makeLaserHit(id, px, py, pw, ph) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry((pw / CW) * HUB_W, (ph / CH) * HUB_H), hitMat);
+    const lx = ((px + pw / 2) / CW - 0.5) * HUB_W;
+    const ly = (0.5 - (py + ph / 2) / CH) * HUB_H;
+    m.position.set(lx, ly, 0.003);
+    m.userData = {
+      isButton: true, noPaint: true, isOneRingUI: true,
+      onActivate: () => {
+        if (!hubOpen) return;
+        const reg = activeRegions.find(r => r.id === id);
+        if (reg?.fn) { onSound?.(680, 0.05, 'triangle'); reg.fn(); }
+      }
+    };
+    hubGroup.add(m); vrButtons.push(m); laserHits.push({ id, mesh: m });
   }
-  const backBtn = makeNavBtn(-0.164, 0.076, '< HUB', '#fbbf24', () => { hubPage = 'root'; renderHub(); });
-  const pinBtn = makeNavBtn(0.096, 0.070, 'ARM', '#22d3ee', () => {
-    attachMode = attachMode === 'arm' ? 'pin' : 'arm';
-    hubNeedsSnap = true;
-    pinBtn.mat.map?.dispose();
-    pinBtn.mat.map = makeNavTex(attachMode === 'arm' ? 'ARM' : 'PIN', attachMode === 'arm' ? '#22d3ee' : '#fbbf24');
-    pinBtn.mat.needsUpdate = true;
-    onStatus?.(attachMode === 'arm' ? '🦾 Tablet Attached to Left Arm' : '📌 Tablet Pinned in Space');
-  });
-  makeNavBtn(0.169, 0.066, 'CLOSE', '#f43f5e', () => closeHub());
-
-  const tileSlots = [];
-  const TILE_W = 0.124, TILE_H = 0.092;
-  const TILE_POS = [
-    [-0.132,  0.026], [0.000,  0.026], [0.132,  0.026],
-    [-0.132, -0.076], [0.000, -0.076], [0.132, -0.076]
-  ];
-  TILE_POS.forEach(([tx, ty]) => {
-    const mat = new THREE.MeshBasicMaterial({ map: makeTileTex('', '', '#fbbf24'), side: THREE.DoubleSide });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(TILE_W, TILE_H), mat);
-    m.position.set(tx, ty, 0.004);
-    const slot = { mesh: m, mat, action: null };
-    const run = () => { if (!hubOpen || !slot.action) return; onSound?.(700, 0.06, 'triangle'); slot.action(); };
-    m.userData = { isButton: true, noPaint: true, isOneRingUI: true, onActivate: run };
-    hubGroup.add(m); vrButtons.push(m); tileSlots.push(slot);
-    touchTargets.push({ mesh: m, x: tx, y: ty, w: TILE_W, h: TILE_H, baseZ: 0.004, getAction: () => (slot.action ? run : null) });
-  });
+  makeLaserHit('nav_back',  18,  16, 160, 86);
+  makeLaserHit('nav_pin',  664,  16, 158, 86);
+  makeLaserHit('nav_close',836,  16, 170, 86);
+  for (let i = 0; i < 6; i++) {
+    const col = i % 3, row = Math.floor(i / 3);
+    makeLaserHit('tile_' + i, 22 + col * 334, 126 + row * 282, 312, 260);
+  }
   tagOneRingTree(hubGroup);
 
   function runModalOrExit(fn2d, fallbackAction) {
@@ -473,12 +400,12 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       return {
         title: 'ONE RING • HOLO', sub: customRingRoot ? ('RING: ' + customRingName.slice(0, 18).toUpperCase()) : 'TAP ANY MODULE',
         tiles: [
-          { t: 'SCARLET', s: 'GOD • VOICE • AI',   c: '#f43f5e', fn: () => { hubPage = 'scarlet'; renderHub(); } },
-          { t: 'TRAVEL',  s: 'WORLDS • HEAVY .GLB',c: '#38bdf8', fn: () => { hubPage = 'travel'; travelPage = 0; renderHub(); } },
-          { t: 'BUILD',   s: 'OBJECTS • PLANS',    c: '#34d399', fn: () => { hubPage = 'build'; renderHub(); } },
-          { t: 'EDIT',    s: 'MOVE • UNDO • SCALE',c: '#fbbf24', fn: () => { hubPage = 'edit'; renderHub(); } },
-          { t: 'POWERS',  s: 'ZERO-G • ABORT',     c: '#c084fc', fn: () => { hubPage = 'powers'; renderHub(); } },
-          { t: 'SYSTEM',  s: 'AR • CLOUD • RING',  c: '#94a3b8', fn: () => { hubPage = 'system'; renderHub(); } }
+          { t: 'SCARLET', s: 'GOD • VOICE • AI',    c: '#f43f5e', fn: () => { hubPage = 'scarlet'; renderHub(); } },
+          { t: 'TRAVEL',  s: 'WORLDS • HEAVY .GLB', c: '#38bdf8', fn: () => { hubPage = 'travel'; travelPage = 0; renderHub(); } },
+          { t: 'BUILD',   s: 'OBJECTS • FUNNEL',    c: '#34d399', fn: () => { hubPage = 'build'; renderHub(); } },
+          { t: 'EDIT',    s: 'MOVE • UNDO • SCALE', c: '#fbbf24', fn: () => { hubPage = 'edit'; renderHub(); } },
+          { t: 'POWERS',  s: 'ZERO-G • ABORT',      c: '#c084fc', fn: () => { hubPage = 'powers'; renderHub(); } },
+          { t: 'SYSTEM',  s: 'AR • CLOUD • RING',   c: '#94a3b8', fn: () => { hubPage = 'system'; renderHub(); } }
         ]
       };
     }
@@ -499,9 +426,9 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       const spaces = graph.getSpaces();
       const combined = [...spaces];
       EXTRA_WORLD_PRESETS.forEach(w => { if (!combined.some(s => s.id === w.id)) combined.push({ ...w, _preset: true }); });
-      const totalPages = Math.max(1, Math.ceil(combined.length / 5));
+      const totalPages = Math.max(1, Math.ceil(combined.length / 4));
       travelPage = travelPage % totalPages;
-      const slice = combined.slice(travelPage * 5, travelPage * 5 + 5);
+      const slice = combined.slice(travelPage * 4, travelPage * 4 + 4);
       const tiles = slice.map(sp => ({
         t: String(sp.name || sp.id).toUpperCase().slice(0, 15),
         s: sp.isHeavy ? (`HEAVY ${sp.sizeMb || ''}MB • WARP`) : (sp._preset ? '+ ADD & WARP' : 'WARP NOW'),
@@ -513,7 +440,8 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
           else onAction('warp_direct', sp.id);
         }
       }));
-      while (tiles.length < 5) tiles.push({ t: '', s: '', c: '#1e293b', fn: null });
+      while (tiles.length < 4) tiles.push({ t: '', s: '', c: '#1e293b', fn: null });
+      tiles.push({ t: 'FUNNEL / .GLB', s: 'UPLOAD OR CACHE', c: '#22d3ee', fn: () => runModalOrExit(() => funnelHub?.openModal('worlds'), 'open_funnel_2d') });
       tiles.push({ t: 'NEXT WORLDS', s: `PAGE ${travelPage + 1} / ${totalPages}`, c: '#fbbf24', fn: () => { travelPage = (travelPage + 1) % totalPages; renderHub(); } });
       return { title: 'TRAVEL & WORLDS', sub: 'TAP ANY DESTINATION', tiles };
     }
@@ -549,13 +477,13 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     if (hubPage === 'edit') {
       if (heavyWorld?.isHeavyActive?.()) {
         return {
-          title: 'HEAVY WORLD & EDIT', sub: 'SCALE WORLD • ROOM TOOLS',
+          title: 'HEAVY WORLD SCALE', sub: 'ADJUST SKETCHFAB WORLD',
           tiles: [
-            { t: 'WORLD 2x BIG', s: 'ENLARGE SKETCHFAB', c: '#34d399', fn: () => heavyWorld.adjustScale(2) },
-            { t: 'WORLD 0.5x',   s: 'SHRINK SKETCHFAB',  c: '#fbbf24', fn: () => heavyWorld.adjustScale(0.5) },
-            { t: 'FLOOR +1M',    s: 'RAISE WORLD',       c: '#38bdf8', fn: () => heavyWorld.adjustHeight(1) },
-            { t: 'FLOOR -1M',    s: 'LOWER WORLD',       c: '#22d3ee', fn: () => heavyWorld.adjustHeight(-1) },
-            { t: 'TEXTURES',     s: 'COPY & OVERLAY',    c: '#f472b6', fn: () => runModalOrExit(() => scarletCore?.openModal('textures'), 'open_scarlet_2d') },
+            { t: 'WORLD 2x BIG', s: 'ENLARGE LANDSCAPE', c: '#34d399', fn: () => heavyWorld.adjustScale(2) },
+            { t: 'WORLD 0.5x',   s: 'SHRINK LANDSCAPE',  c: '#fbbf24', fn: () => heavyWorld.adjustScale(0.5) },
+            { t: 'FLOOR +5M',    s: 'RAISE TERRAIN',     c: '#38bdf8', fn: () => heavyWorld.adjustHeight(5) },
+            { t: 'FLOOR -5M',    s: 'LOWER TERRAIN',     c: '#22d3ee', fn: () => heavyWorld.adjustHeight(-5) },
+            { t: 'RESET SCALE',  s: 'AUTO 1:1 FIT',      c: '#f472b6', fn: () => heavyWorld.adjustScale(0) },
             { t: 'CLASSIC EDIT', s: 'MOVE / DEL / UNDO', c: '#c084fc', fn: () => { closeHub(); onAction('toggle_tablet'); } }
           ]
         };
@@ -598,27 +526,76 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     };
   }
 
-  function renderHub() {
-    const spec = getPageSpec();
-    headerMat.map?.dispose();
-    headerMat.map = makeHeaderTex(spec.title, spec.sub);
-    headerMat.needsUpdate = true;
-    backBtn.mesh.visible = hubPage !== 'root';
+  function drawHubCanvas(spec) {
+    activeRegions = [];
+    hCtx.clearRect(0, 0, CW, CH);
+    hCtx.fillStyle = 'rgba(7, 5, 14, 0.94)';
+    hCtx.fillRect(0, 0, CW, CH);
+    hCtx.strokeStyle = '#f59e0b';
+    hCtx.lineWidth = 8;
+    hCtx.strokeRect(4, 4, CW - 8, CH - 8);
+
+    const drawBtnBox = (id, x, y, w, h, title, sub, col, fn, isNav = false) => {
+      const isHov = hoveredId === id;
+      hCtx.fillStyle = isHov ? 'rgba(251, 191, 36, 0.24)' : (isNav ? '#140c1d' : '#0d0917');
+      hCtx.fillRect(x, y, w, h);
+      hCtx.strokeStyle = isHov ? '#ffffff' : col;
+      hCtx.lineWidth = isHov ? 8 : 5;
+      hCtx.strokeRect(x, y, w, h);
+      if (!isNav) {
+        hCtx.fillStyle = col;
+        hCtx.fillRect(x, y, w, 14);
+      }
+      hCtx.fillStyle = '#ffffff';
+      hCtx.font = isNav ? '900 32px sans-serif' : '900 34px sans-serif';
+      hCtx.textAlign = 'center'; hCtx.textBaseline = 'middle';
+      hCtx.fillText(String(title || '').slice(0, 15), x + w / 2, sub ? (y + h * 0.44) : (y + h * 0.52));
+      if (sub) {
+        hCtx.fillStyle = col;
+        hCtx.font = 'bold 21px monospace';
+        hCtx.fillText(String(sub).slice(0, 22), x + w / 2, y + h * 0.72);
+      }
+      if (fn) activeRegions.push({ id, x, y, w, h, fn });
+    };
+
+    if (hubPage !== 'root') {
+      drawBtnBox('nav_back', 18, 16, 160, 86, '< HUB', '', '#fbbf24', () => { hubPage = 'root'; renderHub(); }, true);
+    }
+    hCtx.fillStyle = '#fde047'; hCtx.font = '900 34px sans-serif'; hCtx.textAlign = 'center'; hCtx.textBaseline = 'middle';
+    hCtx.fillText(String(spec.title || '').slice(0, 22), 422, 46);
+    hCtx.fillStyle = '#94a3b8'; hCtx.font = 'bold 20px monospace';
+    hCtx.fillText(String(spec.sub || '').slice(0, 30), 422, 82);
+
+    drawBtnBox('nav_pin', 664, 16, 158, 86, attachMode === 'arm' ? 'ARM' : 'PIN', '', attachMode === 'arm' ? '#22d3ee' : '#fbbf24', () => {
+      attachMode = attachMode === 'arm' ? 'pin' : 'arm';
+      hubNeedsSnap = true;
+      onStatus?.(attachMode === 'arm' ? '🦾 Tablet Attached to Left Arm' : '📌 Tablet Pinned in Space');
+      renderHub();
+    }, true);
+    drawBtnBox('nav_close', 836, 16, 170, 86, 'CLOSE', '', '#f43f5e', () => closeHub(), true);
+
     spec.tiles.forEach((t, i) => {
-      const sl = tileSlots[i]; if (!sl) return;
-      sl.action = t.fn || null;
-      sl.mesh.visible = !!t.t;
-      sl.mat.map?.dispose();
-      sl.mat.map = makeTileTex(t.t, t.s, t.c || '#fbbf24');
-      sl.mat.needsUpdate = true;
+      if (!t.t) return;
+      const col = i % 3, row = Math.floor(i / 3);
+      drawBtnBox('tile_' + i, 22 + col * 334, 126 + row * 282, 312, 260, t.t, t.s, t.c || '#fbbf24', t.fn, false);
     });
+
+    // Toggle invisible laser hitboxes cleanly
+    laserHits.forEach(lh => { lh.mesh.visible = activeRegions.some(r => r.id === lh.id); });
+    hubTex.needsUpdate = true;
+  }
+
+  let lastSpec = null;
+  function renderHub() {
+    lastSpec = getPageSpec();
+    drawHubCanvas(lastSpec);
     const titleEl = $('orHubTitle'), subEl = $('orHubSub'), backEl = $('orHubBack'), gridEl = $('orHubGrid');
-    if (titleEl) titleEl.textContent = spec.title;
-    if (subEl) subEl.textContent = spec.sub;
+    if (titleEl) titleEl.textContent = lastSpec.title;
+    if (subEl) subEl.textContent = lastSpec.sub;
     if (backEl) backEl.classList.toggle('hidden', hubPage === 'root');
     if (gridEl) {
       gridEl.innerHTML = '';
-      spec.tiles.forEach(t => {
+      lastSpec.tiles.forEach(t => {
         if (!t.t) return;
         const b = document.createElement('button'); b.type = 'button';
         b.className = 'p-3.5 rounded-2xl bg-black/75 border text-left space-y-1 active:scale-95 transition';
@@ -634,7 +611,8 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     hubOpen = true;
     hubPage = page;
     hubNeedsSnap = true;
-    fingerPressed = true; // Prevent immediate finger-through trigger on the same poke that opened it
+    hoveredId = '';
+    fingerPressed = true;
     lastTileTapMs = performance.now();
     renderHub();
     if (renderer.xr.isPresenting) {
@@ -642,21 +620,21 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     } else {
       $('oneRingModal')?.classList.remove('hidden');
     }
-    onSound?.(740, 0.09, 'triangle');
+    onSound?.(740, 0.08, 'triangle');
     onStatus?.('💍 Left-Arm Holo Tablet Active');
   }
 
   function closeHub() {
     hubOpen = false;
+    hoveredId = '';
     hubGroup.visible = false;
-    projLines.visible = false;
     touchCursor.visible = false;
     hubGroup.position.set(0, -500, 0);
     $('oneRingModal')?.classList.add('hidden');
   }
 
   function toggleHub() {
-    if (hubOpen) { closeHub(); onSound?.(420, 0.07); }
+    if (hubOpen) { closeHub(); onSound?.(420, 0.06); }
     else openHub('root');
   }
 
@@ -665,20 +643,14 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     vrButtons.forEach(b => { if (!webhookButtons.includes(b)) webhookButtons.push(b); });
   }
 
-  // === 3. REAL-TIME XR RING TRACKING, LEFT-ARM TABLET ANCHOR & DIRECT FINGERTIP TOUCH ===
-  const headPos = new THREE.Vector3(), headFwd = new THREE.Vector3(), upY = new THREE.Vector3(0, 1, 0);
-  const ringPos = new THREE.Vector3(), ringQuat = new THREE.Quaternion(), midPos = new THREE.Vector3();
-  const wristPos = new THREE.Vector3(), metaPos = new THREE.Vector3(), forearmDir = new THREE.Vector3();
-  const palmNorm = new THREE.Vector3(), toRing = new THREE.Vector3(), ringToHead = new THREE.Vector3();
+  // === 3. ZERO-ALLOCATION XR TRACKING, CENTER-SHIFTED LEFT-ARM TABLET & FINGER TOUCH ===
+  const headPos = new THREE.Vector3(), headFwd = new THREE.Vector3(), headQuat = new THREE.Quaternion();
+  const flatFwd = new THREE.Vector3(), headRight = new THREE.Vector3(), camUp = new THREE.Vector3(), upY = new THREE.Vector3(0, 1, 0);
+  const ringPos = new THREE.Vector3(), ringQuat = new THREE.Quaternion(), midPos = new THREE.Vector3(), wristPos = new THREE.Vector3();
+  const palmNorm = new THREE.Vector3(), toRing = new THREE.Vector3(), toRingDir = new THREE.Vector3(), ringToHead = new THREE.Vector3();
   const rTipPos = new THREE.Vector3(), localTip = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), localOff = new THREE.Vector3();
-  const desiredHubPos = new THREE.Vector3(), desiredHubQuat = new THREE.Quaternion(), lookMat = new THREE.Matrix4();
-  const cornerLocal = [
-    new THREE.Vector3(-HUB_W / 2,  HUB_H / 2, -0.005),
-    new THREE.Vector3( HUB_W / 2,  HUB_H / 2, -0.005),
-    new THREE.Vector3(-HUB_W / 2, -HUB_H / 2, -0.005),
-    new THREE.Vector3( HUB_W / 2, -HUB_H / 2, -0.005)
-  ];
-  const cornerWorld = new THREE.Vector3();
+  const desiredHubPos = new THREE.Vector3(), desiredHubQuat = new THREE.Quaternion(), lookMat = new THREE.Matrix4(), fromHead = new THREE.Vector3();
+  const invHubMat = new THREE.Matrix4();
 
   function findHandsBySide() {
     const session = renderer.xr.getSession();
@@ -694,7 +666,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     return { leftIdx, rightIdx, leftIsHand, rightIsHand, session };
   }
 
-  function pulseRightHaptic(session, rightIdx, strength = 0.45, ms = 28) {
+  function pulseRightHaptic(session, rightIdx, strength = 0.4, ms = 24) {
     try {
       const act = session?.inputSources?.[rightIdx]?.gamepad?.hapticActuators?.[0];
       if (act?.pulse) act.pulse(strength, ms);
@@ -702,22 +674,32 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   }
 
   function update(now, dt) {
-    if (!renderer.xr.isPresenting) {
+    const isXR = !!renderer.xr.isPresenting;
+    if (!isXR) {
+      wasPresenting = false;
       ringGroup.visible = false;
-      projLines.visible = false;
       touchCursor.visible = false;
       ringHitMesh.position.set(0, -500, 0);
       ringArmed = false;
       return;
     }
-    if (now - lastPurgeMs > 1800) { lastPurgeMs = now; purgeLegacyArmButtons(); }
-    if (!customRingRoot && !ringLoading && now - lastLoadAttemptMs > 6000) loadCustomRingModel(false);
+    if (!wasPresenting) {
+      wasPresenting = true;
+      purgeLegacyArmButtons();
+      if (!customRingRoot && !ringLoading) loadCustomRingModel(false);
+    }
 
     const { leftIdx, rightIdx, leftIsHand, rightIsHand, session } = findHandsBySide();
-    if (leftIdx < 0) { ringGroup.visible = false; projLines.visible = false; ringHitMesh.position.set(0, -500, 0); return; }
+    if (leftIdx < 0) { ringGroup.visible = false; ringHitMesh.position.set(0, -500, 0); return; }
 
     camera.getWorldPosition(headPos);
     camera.getWorldDirection(headFwd);
+    camera.getWorldQuaternion(headQuat);
+    flatFwd.set(headFwd.x, 0, headFwd.z);
+    if (flatFwd.lengthSq() < 0.0001) flatFwd.set(0, 0, -1);
+    flatFwd.normalize();
+    headRight.crossVectors(flatFwd, upY).normalize();
+    camUp.set(0, 1, 0).applyQuaternion(headQuat).normalize();
 
     let anchored = false;
     let palmFacing = false;
@@ -751,26 +733,20 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       const dot = palmNorm.dot(ringToHead);
       palmFacing = ringArmed ? (dot > 0.22) : (dot > 0.36);
 
-      // Compute forearm anchor ~13cm up left forearm from wrist toward elbow
+      // Anchor tablet above left wrist AND shifted 13cm inward toward center vision (never cut off in left peripherals)
       if (wristJoint && wristJoint.visible && wristJoint.position.lengthSq() > 0.0001) {
         wristJoint.getWorldPosition(wristPos);
-        if (metaJoint && metaJoint.visible && metaJoint.position.lengthSq() > 0.0001) {
-          metaJoint.getWorldPosition(metaPos);
-          forearmDir.copy(wristPos).sub(metaPos);
-        } else {
-          forearmDir.set(0, 0, 1).applyQuaternion(ringQuat);
-        }
-        if (forearmDir.lengthSq() < 0.00001) forearmDir.set(0, 0, 1);
-        forearmDir.normalize();
-        desiredHubPos.copy(wristPos).addScaledVector(forearmDir, 0.13);
-        const toEye = headPos.clone().sub(desiredHubPos).normalize();
-        desiredHubPos.addScaledVector(toEye, 0.095).addScaledVector(upY, 0.055);
-        hasArmAnchor = true;
+      } else {
+        wristPos.copy(ringPos);
       }
+      desiredHubPos.copy(wristPos)
+        .addScaledVector(headRight, 0.13)
+        .addScaledVector(upY, 0.09)
+        .addScaledVector(flatFwd, 0.04);
+      hasArmAnchor = true;
     } else {
       const lCtrl = renderer.xr.getController(leftIdx);
       if (lCtrl) {
-        lCtrl.updateMatrixWorld(true);
         ringPos.set(0.016, 0.014, -0.022).applyMatrix4(lCtrl.matrixWorld);
         lCtrl.getWorldQuaternion(ringQuat);
         ringGroup.position.copy(ringPos);
@@ -783,18 +759,21 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
         const dot = palmNorm.dot(ringToHead);
         palmFacing = ringArmed ? (dot > 0.22) : (dot > 0.38);
 
-        desiredHubPos.set(0.03, 0.11, 0.14).applyMatrix4(lCtrl.matrixWorld);
-        const toEye = headPos.clone().sub(desiredHubPos).normalize();
-        desiredHubPos.addScaledVector(toEye, 0.06);
+        lCtrl.getWorldPosition(wristPos);
+        desiredHubPos.copy(wristPos)
+          .addScaledVector(headRight, 0.13)
+          .addScaledVector(upY, 0.10)
+          .addScaledVector(flatFwd, 0.05);
         hasArmAnchor = true;
       }
     }
 
-    if (!anchored) { ringGroup.visible = false; projLines.visible = false; ringHitMesh.position.set(0, -500, 0); ringArmed = false; return; }
+    if (!anchored) { ringGroup.visible = false; ringHitMesh.position.set(0, -500, 0); ringArmed = false; return; }
 
     toRing.copy(ringPos).sub(headPos);
     const distToHead = toRing.length();
-    const inFront = distToHead > 0.14 && distToHead < 0.78 && headFwd.dot(toRing.clone().normalize()) > 0.42;
+    toRingDir.copy(toRing).multiplyScalar(1 / Math.max(0.001, distToHead));
+    const inFront = distToHead > 0.14 && distToHead < 0.78 && headFwd.dot(toRingDir) > 0.42;
     const shouldArm = inFront && palmFacing;
     if (shouldArm && !ringArmed) onSound?.(980, 0.05, 'sine');
     ringArmed = shouldArm;
@@ -811,7 +790,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     auraRing.scale.setScalar(0.78 + wakeLevel * 0.42 + (ringArmed ? Math.sin(now * 0.006) * 0.08 : 0));
     auraRing.lookAt(headPos);
 
-    // Locate right index fingertip (or right controller tip) once per frame
+    // Locate right index fingertip (or right controller tip)
     let hasRightTip = false;
     if (rightIdx >= 0) {
       const rHand = renderer.xr.getHand(rightIdx);
@@ -821,20 +800,18 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       } else {
         const rCtrl = renderer.xr.getController(rightIdx);
         if (rCtrl) {
-          rCtrl.updateMatrixWorld(true);
           rTipPos.set(0, 0, -0.045).applyMatrix4(rCtrl.matrixWorld);
           hasRightTip = true;
         }
       }
     }
 
-    // Arm ring click & physical finger poke on the One Ring
     if (ringArmed || hubOpen) {
       ringHitMesh.position.copy(ringPos);
       if (hasRightTip && now - lastToggleMs > 850) {
-        if (rTipPos.distanceTo(ringPos) < (rightIsHand ? 0.044 : 0.062)) {
+        if (rTipPos.distanceTo(ringPos) < (rightIsHand ? 0.042 : 0.058)) {
           lastToggleMs = now;
-          pulseRightHaptic(session, rightIdx, 0.55, 35);
+          pulseRightHaptic(session, rightIdx, 0.5, 30);
           toggleHub();
         }
       }
@@ -849,89 +826,76 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       leftTrigPrev = false;
     }
 
-    // === UPDATE LEFT-ARM ATTACHED (OR PINNED) HOLOGRAPHIC TABLET ===
+    // === UPDATE LEFT-ARM ATTACHED (OR PINNED) SINGLE-CANVAS HOLOGRAPHIC TABLET ===
     if (hubOpen) {
       hubGroup.visible = true;
       if (attachMode === 'arm' && hasArmAnchor) {
-        lookMat.lookAt(headPos, desiredHubPos, upY);
+        // Keep at least 36cm from eyes so raising your hand never shoves the tablet into your face
+        fromHead.copy(desiredHubPos).sub(headPos);
+        const dEye = fromHead.length();
+        if (dEye > 0.001 && dEye < 0.36) {
+          desiredHubPos.copy(headPos).addScaledVector(fromHead, 0.36 / dEye);
+        }
+        // Gimbal-safe camera-up billboard (never flips or freezes when looking straight down)
+        lookMat.lookAt(headPos, desiredHubPos, camUp);
         desiredHubQuat.setFromRotationMatrix(lookMat);
-        const smoothPos = Math.min(1, dt * 15);
-        const smoothRot = Math.min(1, dt * 13);
+        const smooth = Math.min(1, dt * 14);
         if (hubNeedsSnap) {
           hubGroup.position.copy(desiredHubPos);
           hubGroup.quaternion.copy(desiredHubQuat);
           hubGroup.scale.setScalar(1.0);
           hubNeedsSnap = false;
         } else {
-          hubGroup.position.lerp(desiredHubPos, smoothPos);
-          hubGroup.quaternion.slerp(desiredHubQuat, smoothRot);
-          const sc = hubGroup.scale.x + (1.0 - hubGroup.scale.x) * smoothPos;
-          hubGroup.scale.setScalar(sc);
+          hubGroup.position.lerp(desiredHubPos, smooth);
+          hubGroup.quaternion.slerp(desiredHubQuat, smooth);
+          hubGroup.scale.setScalar(1.0);
         }
-        // Update subtle golden projection rays from One Ring to the 4 corners of the arm tablet
-        hubGroup.updateMatrixWorld(true);
-        for (let ci = 0; ci < 4; ci++) {
-          cornerWorld.copy(cornerLocal[ci]).applyMatrix4(hubGroup.matrixWorld);
-          const base = ci * 6;
-          projPosArr[base] = ringPos.x; projPosArr[base + 1] = ringPos.y; projPosArr[base + 2] = ringPos.z;
-          projPosArr[base + 3] = cornerWorld.x; projPosArr[base + 4] = cornerWorld.y; projPosArr[base + 5] = cornerWorld.z;
-        }
-        projGeo.attributes.position.needsUpdate = true;
-        projLines.visible = true;
-      } else {
-        projLines.visible = false;
-        if (hubNeedsSnap) {
-          const pose = getHeadPose?.();
-          if (pose) {
-            const fwd = pose.dir.clone(); fwd.y = 0; if (fwd.lengthSq() < 0.001) fwd.set(0, 0, -1); fwd.normalize();
-            hubGroup.position.set(pose.pos.x + fwd.x * 0.92, pose.pos.y - 0.05, pose.pos.z + fwd.z * 0.92);
-            hubGroup.lookAt(pose.pos.x, pose.pos.y - 0.03, pose.pos.z);
-          }
-          hubGroup.scale.setScalar(1.75);
-          hubNeedsSnap = false;
-        }
+      } else if (hubNeedsSnap) {
+        hubGroup.position.set(headPos.x + flatFwd.x * 0.85, headPos.y - 0.06, headPos.z + flatFwd.z * 0.85);
+        lookMat.lookAt(headPos, hubGroup.position, camUp);
+        hubGroup.quaternion.setFromRotationMatrix(lookMat);
+        hubGroup.scale.setScalar(2.1);
+        hubNeedsSnap = false;
       }
 
-      // === DIRECT PHYSICAL FINGERTIP TOUCH ON LEFT-ARM HOLOGRAPHIC TABLET ===
-      let hoveredTarget = null;
+      // === DIRECT FINGERTIP TOUCH DETECTION ===
+      let nextHover = '';
       if (hasRightTip) {
-        hubGroup.updateMatrixWorld(true);
-        localTip.copy(rTipPos);
-        hubGroup.worldToLocal(localTip);
-        const inXY = Math.abs(localTip.x) <= HUB_W * 0.56 && Math.abs(localTip.y) <= HUB_H * 0.56;
-        const inApproachZ = localTip.z > -0.05 && localTip.z < 0.13;
-        if (inXY && inApproachZ) {
+        hubGroup.updateMatrixWorld();
+        invHubMat.copy(hubGroup.matrixWorld).invert();
+        localTip.copy(rTipPos).applyMatrix4(invHubMat);
+        const inXY = Math.abs(localTip.x) <= HUB_W * 0.54 && Math.abs(localTip.y) <= HUB_H * 0.54;
+        const inZ = localTip.z > -0.045 && localTip.z < 0.11;
+        if (inXY && inZ) {
           touchCursor.visible = true;
           touchCursor.position.set(
             Math.max(-HUB_W * 0.49, Math.min(HUB_W * 0.49, localTip.x)),
             Math.max(-HUB_H * 0.49, Math.min(HUB_H * 0.49, localTip.y)),
-            0.011
+            0.008
           );
-          const prox = Math.max(0, Math.min(1, 1 - Math.max(0, localTip.z) / 0.12));
-          touchCursor.scale.setScalar(1.5 - prox * 0.85);
-          touchCursorMat.color.setHex(localTip.z < 0.02 ? 0xfde047 : 0x38bdf8);
+          const prox = Math.max(0, Math.min(1, 1 - Math.max(0, localTip.z) / 0.10));
+          touchCursor.scale.setScalar(1.4 - prox * 0.75);
+          touchCursorMat.color.setHex(localTip.z < 0.018 ? 0xfde047 : 0x38bdf8);
 
-          for (let i = 0; i < touchTargets.length; i++) {
-            const t = touchTargets[i];
-            if (!t.mesh.visible) continue;
-            if (Math.abs(localTip.x - t.x) <= t.w * 0.52 && Math.abs(localTip.y - t.y) <= t.h * 0.52) {
-              hoveredTarget = t;
-              break;
+          const px = (localTip.x / HUB_W + 0.5) * CW;
+          const py = (0.5 - localTip.y / HUB_H) * CH;
+          let hitReg = null;
+          for (let i = 0; i < activeRegions.length; i++) {
+            const r = activeRegions[i];
+            if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
+              hitReg = r; nextHover = r.id; break;
             }
           }
 
-          // Press through the glass plane to click
-          if (localTip.z < 0.018 && localTip.z > -0.045) {
-            if (!fingerPressed && hoveredTarget && now - lastTileTapMs > 380) {
-              const fn = hoveredTarget.getAction?.();
-              if (fn) {
-                fingerPressed = true;
-                lastTileTapMs = now;
-                pulseRightHaptic(session, rightIdx, 0.45, 25);
-                fn();
-              }
+          if (localTip.z < 0.016 && localTip.z > -0.04) {
+            if (!fingerPressed && hitReg && now - lastTileTapMs > 360) {
+              fingerPressed = true;
+              lastTileTapMs = now;
+              pulseRightHaptic(session, rightIdx, 0.45, 24);
+              onSound?.(700, 0.05, 'triangle');
+              hitReg.fn();
             }
-          } else if (localTip.z > 0.036) {
+          } else if (localTip.z > 0.032) {
             fingerPressed = false;
           }
         } else {
@@ -943,17 +907,11 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
         fingerPressed = false;
       }
 
-      // Subtle tactile hover pop on the target tile under your right finger
-      for (let i = 0; i < touchTargets.length; i++) {
-        const t = touchTargets[i];
-        const isHov = t === hoveredTarget;
-        const goalS = isHov ? 1.06 : 1.0;
-        const goalZ = isHov ? (t.baseZ + 0.006) : t.baseZ;
-        t.mesh.scale.setScalar(t.mesh.scale.x + (goalS - t.mesh.scale.x) * Math.min(1, dt * 16));
-        t.mesh.position.z += (goalZ - t.mesh.position.z) * Math.min(1, dt * 16);
+      if (nextHover !== hoveredId && lastSpec) {
+        hoveredId = nextHover;
+        drawHubCanvas(lastSpec);
       }
     } else {
-      projLines.visible = false;
       touchCursor.visible = false;
     }
   }

@@ -432,14 +432,20 @@ export function buildSpaceEnvironment({ scene, roomGroup, space, graph, tex, onA
   }
 
   if (space.type === 'glb_world') {
-    sealRoomBackdrop(scene, roomGroup, 0x0b101b, 0.008);
-    roomGroup.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.35));
-    const sun = new THREE.DirectionalLight(0xfffbeb, 1.15); sun.position.set(10, 18, 10); roomGroup.add(sun);
-    const wf = new THREE.Mesh(new THREE.CircleGeometry(30, 32), lockAlpha(new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.18, depthWrite: false })));
-    wf.rotation.x = -Math.PI / 2; wf.position.y = -0.02; roomGroup.add(wf); floorMeshes.push(wf);
+    if (space.isHeavy) {
+      if (!scene.background) scene.background = new THREE.Color(0x6fa8dc); else scene.background.setHex(0x6fa8dc);
+      scene.fog = null;
+    } else {
+      sealRoomBackdrop(scene, roomGroup, 0x0b101b, 0.0012, 950);
+    }
+    roomGroup.add(new THREE.HemisphereLight(0xf0f9ff, 0x475569, 1.65));
+    const sun = new THREE.DirectionalLight(0xfffbeb, 1.55); sun.position.set(40, 80, 35); roomGroup.add(sun);
+    const fill = new THREE.DirectionalLight(0x93c5fd, 0.6); fill.position.set(-40, 30, -35); roomGroup.add(fill);
+    const wf = new THREE.Mesh(new THREE.CircleGeometry(45, 32), lockAlpha(new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.14, depthWrite: false })));
+    wf.rotation.x = -Math.PI / 2; wf.position.y = -0.03; roomGroup.add(wf); floorMeshes.push(wf);
     const pBox = buildPoliceBox({ labelTop: 'ENTER TARDIS', labelSub: 'Console Room', onEnter: () => onAction('return_tardis') });
     pBox.group.position.set(0, 0, 4.8); pBox.group.rotation.y = Math.PI; roomGroup.add(pBox.group); interactables.push(pBox.doorHit); pokeables.push(pBox.doorHit);
-    return { interactables, pokeables, floorMeshes, chalkboards, isFreeRoamSpace: !!space.isHeavy, spawn: new THREE.Vector3(0, 0, 1.6), bounds: { minR: 0, maxR: space.isHeavy ? 360 : 180 }, update: () => {} };
+    return { interactables, pokeables, floorMeshes, chalkboards, isFreeRoamSpace: !!space.isHeavy, spawn: new THREE.Vector3(0, 0, 1.6), bounds: { minR: 0, maxR: space.isHeavy ? 650 : 240 }, update: () => {} };
   }
 
   if (space.type === 'park') {
