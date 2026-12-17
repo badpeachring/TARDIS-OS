@@ -190,12 +190,29 @@ export function createFunnelHub({ graph, cloudVault, saveAssetBuffer, heavyWorld
     const box = document.createElement('div');
     box.id = 'fnHeavyDriveBox';
     box.className = 'p-2.5 rounded-xl bg-fuchsia-950/30 border border-fuchsia-400/45 space-y-2 mt-2';
-    box.innerHTML = `<div class='font-black text-fuchsia-300 uppercase text-[11px]'>🌍 100MB–500MB+ Sketchfab Worlds (5TB Drive Stream)</div><div class='text-[10px] text-slate-300'>Pick Playable World above for any 100MB+ .GLB (uploads in 8MB chunks, zero RAM crash) — OR upload straight to Google Drive <b>TARDIS-OS-Vault</b> and link it below:</div><button id='fnScanDriveWorldsBtn' type='button' class='w-full py-2 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/60 text-fuchsia-100 font-black text-[11px]'>☁️ Link 100MB+ .GLB From 5TB Drive</button><div id='fnDriveWorldsList' class='space-y-1.5 max-h-40 overflow-y-auto'></div>`;
+    box.innerHTML = `<div class='font-black text-fuchsia-300 uppercase text-[11px]'>🌍 100MB–500MB+ Sketchfab Worlds (5TB Drive Stream)</div><div class='text-[10px] text-slate-300'>Upload any 100MB+ .GLB straight from your phone (8MB chunks, zero RAM crash) or scan all .GLB files anywhere in your 5TB Google Drive:</div><label class='block w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-purple-500 text-white text-center font-black text-[11px] cursor-pointer'>📤 Upload 100MB+ World (.GLB) From Phone<input id='fnHeavyWorldIn' type='file' accept='.glb,.gltf' class='hidden'></label><div class='grid grid-cols-2 gap-1.5'><button id='fnScanDriveWorldsBtn' type='button' class='py-2 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/60 text-fuchsia-100 font-black text-[11px]'>☁️ Scan 5TB Drive</button><button id='fnReconDriveBtn' type='button' class='py-2 rounded-xl bg-amber-500/20 border border-amber-400/55 text-amber-200 font-black text-[11px]'>🔄 Reconnect Drive</button></div><div id='fnDriveWorldsList' class='space-y-1.5 max-h-44 overflow-y-auto'></div>`;
     pane.appendChild(box);
+    document.getElementById('fnHeavyWorldIn')?.addEventListener('change', async e => {
+      const f = e.target.files?.[0]; e.target.value = '';
+      if (!f || !heavyWorld) return;
+      try {
+        const sp = await heavyWorld.funnelHeavyWorldFile(f, m => setFnStatus(m));
+        setFnStatus(`✅ Added Heavy World: ${sp.name} (${sp.sizeMb} MB) — tap 🌍 Worlds to warp!`);
+        renderWorldsPane();
+      } catch (err) { setFnStatus('❌ ' + err.message); }
+    });
+    document.getElementById('fnReconDriveBtn')?.addEventListener('click', async () => {
+      if (!heavyWorld) return;
+      setFnStatus('Opening Google Drive permission prompt...');
+      try {
+        await heavyWorld.reconnectDriveWithScopes();
+        setFnStatus('✅ 5TB Drive Connected! Tap ☁️ Scan 5TB Drive or Upload.');
+      } catch (err) { setFnStatus('❌ ' + err.message); }
+    });
     document.getElementById('fnScanDriveWorldsBtn')?.addEventListener('click', async () => {
       const listEl = document.getElementById('fnDriveWorldsList');
       if (!heavyWorld) return setFnStatus('Heavy World loader unavailable.');
-      setFnStatus('Scanning TARDIS-OS-Vault on 5TB Google Drive...');
+      setFnStatus('Scanning all .GLB files in your 5TB Google Drive...');
       try {
         const files = await heavyWorld.listDriveVaultGlbs();
         if (!files.length) { listEl.innerHTML = `<div class='text-[10px] text-slate-400 p-1'>No .glb files found in TARDIS-OS-Vault yet.</div>`; return; }

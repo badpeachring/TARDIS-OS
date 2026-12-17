@@ -40,6 +40,8 @@ export function createCloudVault({ onStatus, onAuthUpdate }) {
     if (!auth) init();
     const provider = new GoogleAuthProvider();
     provider.addScope('https://www.googleapis.com/auth/drive.file');
+    provider.addScope('https://www.googleapis.com/auth/drive.readonly');
+    provider.setCustomParameters({ prompt: 'consent' });
     const res = await signInWithPopup(auth, provider);
     const cred = GoogleAuthProvider.credentialFromResult(res);
     if (cred && cred.accessToken) {
