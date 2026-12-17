@@ -21,7 +21,7 @@ import { createScarletStudio } from './scarlet-studio.js?v=86';
 import { createScarletArchitect } from './scarlet-architect.js?v=78';
 import { createScarletTerminal } from './scarlet-terminal.js?v=86';
 import { createHeavyWorldLoader } from './heavy-world.js?v=93';
-import { createOneRingHub } from './one-ring.js?v=95';
+import { createOneRingHub } from './one-ring.js?v=97';
 import { installVrPerfGuard } from './vr-perf-guard.js?v=94';
 import { createHoverSkiff } from './hover-skiff.js?v=96';
 import { createPhoneControls } from './phone-controls.js?v=89';
@@ -703,9 +703,10 @@ try {
   const _fw = (typeof fireWebhook !== 'undefined' ? fireWebhook : (typeof triggerWebhook !== 'undefined' ? triggerWebhook : null));
   const _scn = (typeof scene !== 'undefined' ? scene : editsGroup?.parent);
   scarletTerminal = createScarletTerminal({ graph: G, scene: _scn, camera, renderer, playerRig, zeroG: _zg, getSpaceKey: activeSpaceKey, getHeadPose, getGroups: () => ({ editsGroup, worldModelGroup }), getEnv: () => env, fireWebhook: _fw, scarletCore, scarletTerrain, scarletStudio, onAction: handleAction, onTeleport: teleportPlayerTo, onRebuild: rebuildEditsForSpace, onAutoPush: autoPushCloud, onSound: playTone, onStatus: setStatus });
-  const _skh = (typeof skeletonHands !== 'undefined' ? skeletonHands : null);
+  const _skh = (typeof skeletonHands !== 'undefined' ? skeletonHands : (typeof skelHands !== 'undefined' ? skelHands : (typeof handSys !== 'undefined' ? handSys : (typeof handsSys !== 'undefined' ? handsSys : null))));
+  const _skipGrps = [typeof roomGroup !== 'undefined' ? roomGroup : null, typeof editsGroup !== 'undefined' ? editsGroup : null, typeof worldModelGroup !== 'undefined' ? worldModelGroup : null].filter(Boolean);
   hoverSkiff = createHoverSkiff({ scene: _scn, camera, renderer, playerRig, zeroG: _zg, getHeadPose, getEnv: () => env, onSound: playTone, onStatus: setStatus });
-  oneRingHub = createOneRingHub({ graph: G, scene: _scn, camera, renderer, playerRig, zeroG: _zg, skeletonHands: _skh, hoverSkiff, cloudVault, readAssetBuffer, saveAssetBuffer, heavyWorld, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction: handleAction, onEnterPhone2D: () => setPhoneMode(true), onSound: playTone, onStatus: setStatus });
+  oneRingHub = createOneRingHub({ graph: G, scene: _scn, camera, renderer, playerRig, zeroG: _zg, skeletonHands: _skh, hoverSkiff, skipGroups: _skipGrps, cloudVault, readAssetBuffer, saveAssetBuffer, heavyWorld, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction: handleAction, onEnterPhone2D: () => setPhoneMode(true), onSound: playTone, onStatus: setStatus });
   phoneControls = createPhoneControls({ camera, renderer, controls2d, getEnv: () => env });
   vrPerfGuard = installVrPerfGuard({ scene: _scn, camera, renderer, skeletonHands: _skh });
 } catch (err) { console.error('Scarlet/Ring boot err:', err); setStatus('Init warn: ' + (err?.message || err)); }

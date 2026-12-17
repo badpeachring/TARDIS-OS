@@ -4,6 +4,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { PREFAB_LIST } from './prefab-catalog.js?v=75';
 import { EXTRA_WORLD_PRESETS } from './extra-worlds.js?v=75';
 
+const NOOP = () => {};
 let _ringLoader = null;
 function getRingLoader() {
   if (!_ringLoader) {
@@ -91,7 +92,18 @@ function tagOneRingTree(obj) {
   obj.traverse(o => { o.userData.isOneRingUI = true; o.userData.noPaint = true; });
 }
 
-export function createOneRingHub({ graph, scene, camera, renderer, playerRig, zeroG, skeletonHands = null, hoverSkiff = null, cloudVault = null, readAssetBuffer = null, saveAssetBuffer = null, heavyWorld = null, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction, onEnterPhone2D, onSound, onStatus }) {
+function hasCanvasTexture(mesh) {
+  if (!mesh?.material) return false;
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  for (let i = 0; i < mats.length; i++) {
+    const m = mats[i];
+    const map = m?.map || m?.emissiveMap;
+    if (map && (map.isCanvasTexture || (map.image && map.image.tagName === 'CANVAS'))) return true;
+  }
+  return false;
+}
+
+export function createOneRingHub({ graph, scene, camera, renderer, playerRig, zeroG, skeletonHands = null, hoverSkiff = null, skipGroups = [], cloudVault = null, readAssetBuffer = null, saveAssetBuffer = null, heavyWorld = null, getHeadPose, scarletTerminal, scarletCore, funnelHub, onAction, onEnterPhone2D, onSound, onStatus }) {
   const $ = id => document.getElementById(id);
   let hubOpen = false;
   let hubPage = 'root';
@@ -111,58 +123,140 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   let ringLoading = false;
   let wasPresenting = false;
   let hoveredId = '';
+  let armSweepCount = 0;
+  let lastArmSweepMs = 0;
+  let lastHandSig = '';
   const FAR_VEC = new THREE.Vector3(0, -500, 0);
+  const lockedSet = new WeakSet();
 
-  // === 0. SAFE ONE-SHOT LEGACY WRIST BUTTON DISABLE (NEVER RETURNS NULL TO CALLERS) ===
-  function neutralizeMesh(m) {
-    if (!m || m.userData?.isOneRingUI) return;
-    m.visible = false;
-    if (m.userData) { m.userData.isButton = false; m.userData.onActivate = null; }
-    if (m.scale) m.scale.setScalar(0.0001);
+  // === 0. PERMANENT LEGACY ARM/WRIST BUTTON LOCKOUT (BLOCKS PER-FRAME RE-ENABLE) ===
+  function lockLegacyObject(obj) {
+    if (!obj || obj.userData?.isOneRingUI || lockedSet.has(obj)) return false;
+    lockedSet.add(obj);
+    obj.visible = false;
+    try {
+      Object.defineProperty(obj, 'visible', { get: () => false, set: NOOP, configurable: true });
+    } catch {}
+    obj.getWorldPosition = (target) => (target && typeof target.set === 'function' ? target.set(0, -500, 0) : FAR_VEC.set(0, -500, 0));
+    if (obj.isMesh) obj.raycast = NOOP;
+    if (obj.userData) { obj.userData.isButton = false; obj.userData.onActivate = null; }
+    return true;
   }
 
-  function purgeLegacyArmButtons() {
-    if (skeletonHands) {
-      Object.keys(skeletonHands).forEach(k => {
-        const val = skeletonHands[k];
-        if (typeof val === 'function') {
-          if (/get.*(btn|button|abort|power)/i.test(k) && /world|pos|vec/i.test(k)) {
-            skeletonHands[k] = (out) => {
-              if (out && typeof out.set === 'function') return out.set(0, -500, 0);
-              return FAR_VEC.set(0, -500, 0);
-            };
-          } else if (/setScreenOpenVisual|setPowersOpenVisual/i.test(k)) {
-            skeletonHands[k] = () => {};
-          }
-        } else if (Array.isArray(val) && /btn|button|cuff/i.test(k)) {
-          val.forEach(neutralizeMesh);
-        } else if (val && val.isObject3D && /btn|button|cuff|abort|power|wrist|panel/i.test(k)) {
-          val.visible = false;
-          val.traverse(neutralizeMesh);
+  function lockLegacyTree(root) {
+    if (!root || root.userData?.isOneRingUI) return 0;
+    let n = 0;
+    root.traverse(o => { if (lockLegacyObject(o)) n++; });
+    return n;
+  }
+
+  function stubSkeletonHandsApi() {
+    if (!skeletonHands) return;
+    Object.keys(skeletonHands).forEach(k => {
+      const val = skeletonHands[k];
+      if (typeof val === 'function') {
+        if (/btn|button|abort|power|cuff/i.test(k) && /get|world|pos|vec/i.test(k)) {
+          skeletonHands[k] = (out) => (out && typeof out.set === 'function' ? out.set(0, -500, 0) : FAR_VEC.set(0, -500, 0));
+        } else if (/setScreenOpenVisual|setPowersOpenVisual|setAbortVisual/i.test(k)) {
+          skeletonHands[k] = NOOP;
         }
-      });
-    }
-    const roots = [];
-    if (skeletonHands?.group?.isObject3D) roots.push(skeletonHands.group);
+      } else if (Array.isArray(val) && /btn|button|cuff|abort|power/i.test(k)) {
+        val.forEach(lockLegacyTree);
+      } else if (val && val.isObject3D && /btn|button|cuff|abort|power|wrist|panel/i.test(k)) {
+        lockLegacyTree(val);
+      }
+    });
+  }
+
+  const _swPos = new THREE.Vector3(), _swScale = new THREE.Vector3();
+  function getWorldRadius(mesh) {
+    if (!mesh?.geometry) return 0;
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    const r = mesh.geometry.boundingSphere?.radius || 0;
+    mesh.getWorldScale(_swScale);
+    return r * Math.max(Math.abs(_swScale.x), Math.abs(_swScale.y), Math.abs(_swScale.z));
+  }
+
+  function sweepLegacyArmButtons(lRefPos, rRefPos) {
+    stubSkeletonHandsApi();
+    if (!scene) return 0;
+
+    // Skip full world containers & our own Ring / Boat UI
+    const skip = new Set(skipGroups || []);
+    skip.add(ringGroup); skip.add(ringHitMesh); skip.add(hubGroup);
+    if (hoverSkiff?.skiffGroup) skip.add(hoverSkiff.skiffGroup);
+    if (scarletCore?.orb) skip.add(scarletCore.orb);
+    if (camera) skip.add(camera);
+
+    const protectedParents = new Set([scene, playerRig, camera]);
     if (renderer?.xr) {
       for (let i = 0; i < 2; i++) {
-        try { const c = renderer.xr.getController(i); if (c) roots.push(c); } catch {}
-        try { const h = renderer.xr.getHand(i); if (h) roots.push(h); } catch {}
+        try { protectedParents.add(renderer.xr.getController(i)); } catch {}
+        try { protectedParents.add(renderer.xr.getHand(i)); } catch {}
       }
     }
-    roots.forEach(root => {
-      root.traverse(o => {
-        if (!o.isMesh || o.userData?.isOneRingUI) return;
-        const isBtn = !!(o.userData?.isButton || typeof o.userData?.onActivate === 'function' || o.userData?.armBtn);
-        if (!isBtn) return;
-        neutralizeMesh(o);
-        const p = o.parent;
-        if (p && p !== root && p !== scene && p !== playerRig && !p.userData?.isOneRingUI && p.children.length <= 8) {
-          const hasJoints = p.children.some(ch => ch.joints || /joint|finger|bone/i.test(ch.name || ''));
-          if (!hasJoints) p.visible = false;
+    if (skeletonHands?.group) protectedParents.add(skeletonHands.group);
+
+    const nearArmMeshes = [];
+    const btnSeeds = [];
+
+    const walk = (node) => {
+      if (!node || skip.has(node) || node.userData?.isOneRingUI || lockedSet.has(node)) return;
+      if (node.userData?.isUiPanel || node.userData?.isChalkboard || node.userData?.holoAsm) return;
+      if (node.isMesh) {
+        const wr = getWorldRadius(node);
+        if (wr > 0.004 && wr < 0.22) {
+          node.getWorldPosition(_swPos);
+          const dL = lRefPos ? _swPos.distanceTo(lRefPos) : 99;
+          const dR = rRefPos ? _swPos.distanceTo(rRefPos) : 99;
+          if (dL < 0.42 || dR < 0.42) {
+            const posCopy = _swPos.clone();
+            const isBtn = !!(node.userData?.isButton || typeof node.userData?.onActivate === 'function' || node.userData?.armBtn || node.userData?.wristBtn || hasCanvasTexture(node));
+            nearArmMeshes.push({ mesh: node, pos: posCopy, wr, isBtn });
+            if (isBtn) btnSeeds.push({ mesh: node, pos: posCopy });
+          }
         }
-      });
-    });
+      }
+      const ch = node.children;
+      if (ch && ch.length) { for (let i = 0; i < ch.length; i++) walk(ch[i]); }
+    };
+    walk(scene);
+
+    if (!btnSeeds.length) return 0;
+    let lockedCount = 0;
+
+    // 1. Lock every detected wrist/forearm button AND its dedicated cuff group (bezel + ring + label)
+    for (let i = 0; i < btnSeeds.length; i++) {
+      const m = btnSeeds[i].mesh;
+      let target = m;
+      const p = m.parent;
+      if (p && !protectedParents.has(p) && !p.userData?.isOneRingUI && p.children.length <= 12) {
+        let subMeshes = 0;
+        let hasJoint = false;
+        p.traverse(ch => {
+          if (ch.isMesh) subMeshes++;
+          if (ch.joints || /joint|finger|bone/i.test(ch.name || '')) hasJoint = true;
+        });
+        if (!hasJoint && subMeshes <= 10) target = p;
+      }
+      lockedCount += lockLegacyTree(target);
+    }
+
+    // 2. Lock any remaining cuff band / glow ring / bezel sitting within 10cm of a detected arm button
+    for (let i = 0; i < nearArmMeshes.length; i++) {
+      const item = nearArmMeshes[i];
+      if (lockedSet.has(item.mesh) || item.isBtn) continue;
+      const gType = item.mesh.geometry?.type || '';
+      const looksLikeCuffPart = (gType === 'TorusGeometry' || gType === 'RingGeometry' || gType === 'PlaneGeometry' || (item.wr > 0.022 && item.wr < 0.14 && gType === 'BoxGeometry'));
+      if (!looksLikeCuffPart) continue;
+      for (let j = 0; j < btnSeeds.length; j++) {
+        if (item.pos.distanceTo(btnSeeds[j].pos) < 0.11) {
+          lockedCount += lockLegacyTree(item.mesh);
+          break;
+        }
+      }
+    }
+    return lockedCount;
   }
 
   // === 1. THE ONE RING 3D MESH (REAL .GLB WITH PROCEDURAL FALLBACK) ===
@@ -530,7 +624,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
       tiles: [
         { t: 'PASSTHROUGH', s: 'MIXED REALITY AR',   c: '#34d399', fn: () => { onAction('toggle_passthrough'); } },
         { t: 'CLOUD 5TB',   s: 'DRIVE & FIREBASE',   c: '#38bdf8', fn: () => runModalOrExit(() => $('cloudVaultBtn')?.click()) },
-        { t: 'RELOAD RING', s: customRingRoot ? 'GLB ACTIVE' : 'SYNC .GLB NOW', c: '#fbbf24', fn: async () => { const ok = await loadCustomRingModel(true); onStatus?.(ok ? ('💍 Active: ' + customRingName) : 'No One Ring .GLB found yet'); renderHub(); } },
+        { t: 'RELOAD RING', s: customRingRoot ? 'CLEAN ARMS + GLB' : 'SYNC .GLB NOW', c: '#fbbf24', fn: async () => { armSweepCount = 0; const ok = await loadCustomRingModel(true); onStatus?.(ok ? ('💍 Active: ' + customRingName) : 'Arms swept — Ring-Only active'); renderHub(); } },
         { t: 'DATABANK $',  s: 'INVENTORY & 3D',     c: '#22d3ee', fn: () => runModalOrExit(() => $('dbOpenBtnLaunch')?.click()) },
         { t: 'WEBHOOKS',    s: 'REAL-WORLD HOOKS',   c: '#4ade80', fn: () => runModalOrExit(() => $('webhookModalBtn')?.click()) },
         { t: 'EXIT TO HOME',s: 'LAUNCH SCREEN',      c: '#f43f5e', fn: () => runModalOrExit(() => $('phoneExitBtn')?.click()) }
@@ -650,14 +744,15 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   }
 
   function registerInteractables(webhookButtons) {
-    purgeLegacyArmButtons();
+    stubSkeletonHandsApi();
     vrButtons.forEach(b => { if (!webhookButtons.includes(b)) webhookButtons.push(b); });
   }
 
   // === 3. ZERO-ALLOCATION XR TRACKING, CENTER-SHIFTED LEFT-ARM TABLET & FINGER TOUCH ===
   const headPos = new THREE.Vector3(), headFwd = new THREE.Vector3(), headQuat = new THREE.Quaternion();
   const flatFwd = new THREE.Vector3(), headRight = new THREE.Vector3(), camUp = new THREE.Vector3(), upY = new THREE.Vector3(0, 1, 0);
-  const ringPos = new THREE.Vector3(), ringQuat = new THREE.Quaternion(), midPos = new THREE.Vector3(), wristPos = new THREE.Vector3();
+  const ringPos = new THREE.Vector3(), ringQuat = new THREE.Quaternion(), midPos = new THREE.Vector3();
+  const wristPos = new THREE.Vector3(), rWristPos = new THREE.Vector3();
   const palmNorm = new THREE.Vector3(), toRing = new THREE.Vector3(), toRingDir = new THREE.Vector3(), ringToHead = new THREE.Vector3();
   const rTipPos = new THREE.Vector3(), localTip = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), localOff = new THREE.Vector3();
   const desiredHubPos = new THREE.Vector3(), desiredHubQuat = new THREE.Quaternion(), lookMat = new THREE.Matrix4(), fromHead = new THREE.Vector3();
@@ -696,12 +791,43 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     }
     if (!wasPresenting) {
       wasPresenting = true;
-      purgeLegacyArmButtons();
+      armSweepCount = 0;
+      lastHandSig = '';
+      stubSkeletonHandsApi();
       if (!customRingRoot && !ringLoading) loadCustomRingModel(false);
     }
 
     const { leftIdx, rightIdx, leftIsHand, rightIsHand, session } = findHandsBySide();
-    if (leftIdx < 0) { ringGroup.visible = false; ringHitMesh.position.set(0, -500, 0); return; }
+    const handSig = leftIdx + ':' + (leftIsHand ? 1 : 0) + ':' + rightIdx + ':' + (rightIsHand ? 1 : 0);
+    if (handSig !== lastHandSig) {
+      lastHandSig = handSig;
+      armSweepCount = 0;
+    }
+
+    // Locate right wrist & right index fingertip first (so right-arm buttons get swept even if left hand is down)
+    let hasRightTip = false, hasRightWrist = false;
+    if (rightIdx >= 0) {
+      const rHand = renderer.xr.getHand(rightIdx);
+      const rIdxTip = rHand?.joints?.['index-finger-tip'];
+      const rWristJ = rHand?.joints?.['wrist'];
+      if (rightIsHand && rIdxTip && rIdxTip.visible && rIdxTip.position.lengthSq() > 0.0001) {
+        rIdxTip.getWorldPosition(rTipPos); hasRightTip = true;
+      }
+      if (rightIsHand && rWristJ && rWristJ.visible && rWristJ.position.lengthSq() > 0.0001) {
+        rWristJ.getWorldPosition(rWristPos); hasRightWrist = true;
+      } else if (!rightIsHand) {
+        const rCtrl = renderer.xr.getController(rightIdx);
+        if (rCtrl) {
+          rCtrl.getWorldPosition(rWristPos); hasRightWrist = true;
+          rTipPos.set(0, 0, -0.045).applyMatrix4(rCtrl.matrixWorld); hasRightTip = true;
+        }
+      }
+    }
+
+    let hasLeftWrist = false;
+    let anchored = false;
+    let palmFacing = false;
+    let hasArmAnchor = false;
 
     camera.getWorldPosition(headPos);
     camera.getWorldDirection(headFwd);
@@ -712,70 +838,78 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     headRight.crossVectors(flatFwd, upY).normalize();
     camUp.set(0, 1, 0).applyQuaternion(headQuat).normalize();
 
-    let anchored = false;
-    let palmFacing = false;
-    let hasArmAnchor = false;
+    if (leftIdx >= 0) {
+      const lHand = renderer.xr.getHand(leftIdx);
+      const ringJoint = lHand?.joints?.['ring-finger-phalanx-proximal'] || lHand?.joints?.['ring-finger-metacarpal'] || lHand?.joints?.['wrist'];
+      const midJoint = lHand?.joints?.['ring-finger-phalanx-intermediate'];
+      const wristJoint = lHand?.joints?.['wrist'];
+      const metaJoint = lHand?.joints?.['middle-finger-metacarpal'];
 
-    const lHand = renderer.xr.getHand(leftIdx);
-    const ringJoint = lHand?.joints?.['ring-finger-phalanx-proximal'] || lHand?.joints?.['ring-finger-metacarpal'] || lHand?.joints?.['wrist'];
-    const midJoint = lHand?.joints?.['ring-finger-phalanx-intermediate'];
-    const wristJoint = lHand?.joints?.['wrist'];
-    const metaJoint = lHand?.joints?.['middle-finger-metacarpal'];
-
-    if (leftIsHand && ringJoint && ringJoint.visible && ringJoint.position.lengthSq() > 0.0001) {
-      ringJoint.getWorldPosition(ringPos);
-      ringJoint.getWorldQuaternion(ringQuat);
-      if (midJoint && midJoint.visible && midJoint.position.lengthSq() > 0.0001) {
-        midJoint.getWorldPosition(midPos);
-        ringPos.lerp(midPos, 0.32);
-      } else {
-        localOff.set(0, 0, -0.013).applyQuaternion(ringQuat);
-        ringPos.add(localOff);
-      }
-      ringGroup.position.copy(ringPos);
-      ringGroup.quaternion.copy(ringQuat);
-      ringGroup.scale.setScalar(1.0);
-      ringGroup.visible = true;
-      anchored = true;
-
-      (metaJoint || wristJoint || ringJoint).getWorldQuaternion(tmpQ);
-      palmNorm.set(0, -1, 0).applyQuaternion(tmpQ).normalize();
-      ringToHead.copy(headPos).sub(ringPos).normalize();
-      const dot = palmNorm.dot(ringToHead);
-      palmFacing = ringArmed ? (dot > 0.22) : (dot > 0.36);
-
-      if (wristJoint && wristJoint.visible && wristJoint.position.lengthSq() > 0.0001) {
-        wristJoint.getWorldPosition(wristPos);
-      } else {
-        wristPos.copy(ringPos);
-      }
-      desiredHubPos.copy(wristPos)
-        .addScaledVector(headRight, 0.13)
-        .addScaledVector(upY, 0.09)
-        .addScaledVector(flatFwd, 0.04);
-      hasArmAnchor = true;
-    } else {
-      const lCtrl = renderer.xr.getController(leftIdx);
-      if (lCtrl) {
-        ringPos.set(0.016, 0.014, -0.022).applyMatrix4(lCtrl.matrixWorld);
-        lCtrl.getWorldQuaternion(ringQuat);
+      if (leftIsHand && ringJoint && ringJoint.visible && ringJoint.position.lengthSq() > 0.0001) {
+        ringJoint.getWorldPosition(ringPos);
+        ringJoint.getWorldQuaternion(ringQuat);
+        if (midJoint && midJoint.visible && midJoint.position.lengthSq() > 0.0001) {
+          midJoint.getWorldPosition(midPos);
+          ringPos.lerp(midPos, 0.32);
+        } else {
+          localOff.set(0, 0, -0.013).applyQuaternion(ringQuat);
+          ringPos.add(localOff);
+        }
         ringGroup.position.copy(ringPos);
         ringGroup.quaternion.copy(ringQuat);
-        ringGroup.scale.setScalar(1.18);
+        ringGroup.scale.setScalar(1.0);
         ringGroup.visible = true;
         anchored = true;
-        palmNorm.set(0.65, 0.72, 0.22).normalize().applyQuaternion(ringQuat).normalize();
+
+        (metaJoint || wristJoint || ringJoint).getWorldQuaternion(tmpQ);
+        palmNorm.set(0, -1, 0).applyQuaternion(tmpQ).normalize();
         ringToHead.copy(headPos).sub(ringPos).normalize();
         const dot = palmNorm.dot(ringToHead);
-        palmFacing = ringArmed ? (dot > 0.22) : (dot > 0.38);
+        palmFacing = ringArmed ? (dot > 0.22) : (dot > 0.36);
 
-        lCtrl.getWorldPosition(wristPos);
+        if (wristJoint && wristJoint.visible && wristJoint.position.lengthSq() > 0.0001) {
+          wristJoint.getWorldPosition(wristPos);
+        } else {
+          wristPos.copy(ringPos);
+        }
+        hasLeftWrist = true;
         desiredHubPos.copy(wristPos)
           .addScaledVector(headRight, 0.13)
-          .addScaledVector(upY, 0.10)
-          .addScaledVector(flatFwd, 0.05);
+          .addScaledVector(upY, 0.09)
+          .addScaledVector(flatFwd, 0.04);
         hasArmAnchor = true;
+      } else if (!leftIsHand) {
+        const lCtrl = renderer.xr.getController(leftIdx);
+        if (lCtrl) {
+          ringPos.set(0.016, 0.014, -0.022).applyMatrix4(lCtrl.matrixWorld);
+          lCtrl.getWorldQuaternion(ringQuat);
+          ringGroup.position.copy(ringPos);
+          ringGroup.quaternion.copy(ringQuat);
+          ringGroup.scale.setScalar(1.18);
+          ringGroup.visible = true;
+          anchored = true;
+          palmNorm.set(0.65, 0.72, 0.22).normalize().applyQuaternion(ringQuat).normalize();
+          ringToHead.copy(headPos).sub(ringPos).normalize();
+          const dot = palmNorm.dot(ringToHead);
+          palmFacing = ringArmed ? (dot > 0.22) : (dot > 0.38);
+
+          lCtrl.getWorldPosition(wristPos);
+          hasLeftWrist = true;
+          desiredHubPos.copy(wristPos)
+            .addScaledVector(headRight, 0.13)
+            .addScaledVector(upY, 0.10)
+            .addScaledVector(flatFwd, 0.05);
+          hasArmAnchor = true;
+        }
       }
+    }
+
+    // Sweep & permanently lock legacy arm/wrist buttons right as hands appear (up to 4 passes, <0.15ms each)
+    if (armSweepCount < 4 && (hasLeftWrist || hasRightWrist) && now - lastArmSweepMs > 550) {
+      lastArmSweepMs = now;
+      armSweepCount++;
+      const cleared = sweepLegacyArmButtons(hasLeftWrist ? wristPos : null, hasRightWrist ? rWristPos : null);
+      if (cleared > 0) onStatus?.('💍 Ring-Only Arms Active (cleared legacy arm buttons)');
     }
 
     if (!anchored) { ringGroup.visible = false; ringHitMesh.position.set(0, -500, 0); ringArmed = false; return; }
@@ -799,21 +933,6 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
     auraMat.opacity = ringArmed ? (wakeLevel * 0.58) : (hubOpen ? 0.24 : 0);
     auraRing.scale.setScalar(0.78 + wakeLevel * 0.42 + (ringArmed ? Math.sin(now * 0.006) * 0.08 : 0));
     auraRing.lookAt(headPos);
-
-    let hasRightTip = false;
-    if (rightIdx >= 0) {
-      const rHand = renderer.xr.getHand(rightIdx);
-      const rIdxTip = rHand?.joints?.['index-finger-tip'];
-      if (rightIsHand && rIdxTip && rIdxTip.visible && rIdxTip.position.lengthSq() > 0.0001) {
-        rIdxTip.getWorldPosition(rTipPos); hasRightTip = true;
-      } else {
-        const rCtrl = renderer.xr.getController(rightIdx);
-        if (rCtrl) {
-          rTipPos.set(0, 0, -0.045).applyMatrix4(rCtrl.matrixWorld);
-          hasRightTip = true;
-        }
-      }
-    }
 
     if (ringArmed || hubOpen) {
       ringHitMesh.position.copy(ringPos);
@@ -927,7 +1046,7 @@ export function createOneRingHub({ graph, scene, camera, renderer, playerRig, ze
   $('orHubBack')?.addEventListener('click', () => { hubPage = 'root'; onSound?.(520, 0.05); renderHub(); });
   $('orHubClose')?.addEventListener('click', closeHub);
 
-  purgeLegacyArmButtons();
+  stubSkeletonHandsApi();
   loadCustomRingModel(false);
 
   return { ringGroup, hubGroup, openHub, closeHub, toggleHub, loadCustomRingModel, registerInteractables, update };
